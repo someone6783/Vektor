@@ -113,3 +113,16 @@ describe("explicit verified ACP setup", () => {
     expect(request).not.toHaveBeenCalled();
   });
 });
+
+it("preserves a legacy runner grant when granting a second runner", () => {
+  const { db, installs } = fixture();
+  const profile = "personal-profile";
+  const codex = { runner: "codex", workspace: true, inference: true } as const;
+  const claude = { runner: "acp:claude-acp", workspace: true, inference: true } as const;
+  setSetting(db, `runner.grant.${profile}`, codex);
+  installs.setGrant(profile, claude);
+  installs.setGrant(profile, { ...codex, inference: false });
+  expect(installs.grant(profile, claude.runner)).toEqual(claude);
+  expect(installs.grant(profile, codex.runner)).toEqual({ ...codex, inference: false });
+  expect(getSetting(db, `runner.grant.${profile}`)).toBeUndefined();
+});

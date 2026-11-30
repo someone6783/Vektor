@@ -51,6 +51,8 @@ import { ComputerService } from "./computer/service.js";
 import { registerComputerRoutes } from "./routes/computer.js";
 import type { ComputerController, ComputerSessionOptions } from "./computer/controller.js";
 import type { ComputerCapabilities } from "@vektor/shared";
+import { PhoneSettings } from "./voice/settings.js";
+import { registerVoiceRoutes } from "./voice/routes.js";
 
 export interface BuildAppOptions {
   runnerIsolation?: typeof isolatedRunner;
@@ -61,6 +63,7 @@ export interface BuildAppOptions {
   schedulerClock?: () => number;
   startScheduler?: boolean;
   updateFetch?: typeof fetch;
+  voiceFetch?: typeof fetch;
   browserFactory?: (options: BrowserSessionOptions) => BrowserController;
   browserDesktop?: BrowserDesktop;
   computerFactory?: (options: ComputerSessionOptions) => ComputerController;
@@ -82,6 +85,7 @@ export async function buildApp({
   schedulerClock,
   startScheduler = true,
   updateFetch,
+  voiceFetch,
   browserFactory,
   browserDesktop,
   computerFactory,
@@ -117,10 +121,12 @@ export async function buildApp({
   );
   const mcp = new McpService(storage.db, storage.dataDir, storage.secretsKey, config.port);
   const ssh = new SshService(storage.db, storage.secretsKey);
+  const phone = new PhoneSettings(storage.db, storage.secretsKey);
   const redact = makeRedactor(() => [
     ...mcp.store.secrets(),
     ...runnerInstallations.secrets(),
     ...ssh.secrets(),
+    ...phone.secrets(),
     storage.accessToken,
     storage.secretsKey.toString("hex"),
     storage.secretsKey.toString("base64"),
@@ -267,6 +273,7 @@ export async function buildApp({
       scheduler.start();
     });
   registerMessageRoutes(app, storage.db, runManager, context);
+  registerVoiceRoutes(app, storage.db, runManager, context, phone, voiceFetch);
   registerRunEventRoutes(app, storage.db, runManager, streams);
   registerRuntimeRoutes(app, storage.db, runManager, terminal, config.runtimeEnvironment ?? "host");
   registerUsageRoutes(app, storage.db);

@@ -30,7 +30,7 @@ import {
 } from "@vektor/shared";
 import { RuntimeError } from "../runtime/terminal.js";
 import type { ChatMessage } from "../providers/types.js";
-import type { RunnerInstallations, Installation } from "./installations.js";
+import { CLAUDE_RUNNER_ID, type RunnerInstallations, type Installation } from "./installations.js";
 import { isolatedRunner } from "./isolation.js";
 import { HarnessSnapshots } from "./snapshots.js";
 import { CodexSession, AcpSession, type HarnessEvent } from "./protocol.js";
@@ -85,7 +85,10 @@ export class ExternalRunners {
       throw new RuntimeError("Agent discovery is busy. Retry shortly.", 409);
     const requestId = randomUUID();
     const controller = new AbortController();
-    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(25000)]);
+    const signal = AbortSignal.any([
+      controller.signal,
+      AbortSignal.timeout(entry.companionHash ? 50_000 : 25_000),
+    ]);
     const done = this.readModels(entry, signal);
     this.modelRequests.set(requestId, { runner: identity, controller, done });
     try {
@@ -111,13 +114,17 @@ export class ExternalRunners {
       if (account) await stageNativeAccount(home, account);
       isolated = await this.isolate({
         command: entry.command,
+        companion: this.installations.companion(entry),
         args: entry.args,
         hosts: entry.inferenceHosts,
         credentials: account
           ? account.runner === "opencode"
             ? { OPENCODE_DISABLE_AUTOUPDATE: "true", OPENCODE_DISABLE_MODELS_FETCH: "true" }
             : {}
-          : { [entry.credentialName]: credential },
+          : {
+              [entry.credentialName]: credential,
+              ...(entry.companionHash ? { CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1" } : {}),
+            },
         signal,
         home,
       });
@@ -130,7 +137,7 @@ export class ExternalRunners {
           throw new RuntimeError("Codex version changed. Reconnect it in Settings.", 409);
         return await codex.models();
       }
-      const acp = new AcpSession(options);
+      const acp = new AcpSession({ ...options, requireManualPermissions: !!entry.companionHash });
       session = acp;
       if ((await acp.initialize()).version !== entry.version)
         throw new RuntimeError("Agent version changed. Reconnect it in Settings.", 409);
@@ -193,7 +200,7 @@ export class ExternalRunners {
         "Browser and computer capabilities are not supported by this runner adapter. Disable them or explicitly choose Native.",
         409,
       );
-    const grant = this.installations.grant(profile.id);
+    const grant = this.installations.grant(profile.id, entry.id);
     if (grant.runner !== entry.id || !grant.workspace || !grant.inference)
       throw new RuntimeError(
         `${entry.name} needs workspace and model access for this profile. Review permissions to continue.`,
@@ -216,7 +223,12 @@ export class ExternalRunners {
         .snapshot()
         ?.agents.find((agent) => `acp:${agent.id}` === entry.id);
       const hash = record ? createHash("sha256").update(JSON.stringify(record)).digest("hex") : "";
-      if (!record || record.version !== entry.version || hash !== entry.sourceHash)
+      if (
+        !record ||
+        record.version !== entry.version ||
+        hash !== entry.sourceHash ||
+        (entry.id === CLAUDE_RUNNER_ID && !entry.companionHash)
+      )
         throw new RuntimeError(
           "Registry metadata changed; explicitly re-verify this agent before running it.",
           409,
@@ -275,10 +287,13 @@ export class ExternalRunners {
     for (const [, run] of runs) run.controller.abort();
     await Promise.allSettled(runs.map(([, run]) => run.done));
   }
-  async revokeProfile(profileId: string): Promise<void> {
+  async revokeProfile(profileId: string, runner?: string): Promise<void> {
     await Promise.all(
       [...this.running.keys()]
-        .filter((id) => getRun(this.db, id)?.profileId === profileId)
+        .filter((id) => {
+          const run = getRun(this.db, id);
+          return run?.profileId === profileId && (!runner || run.runner === runner);
+        })
         .map((id) => this.stop(id)),
     );
   }
@@ -337,7 +352,8 @@ export class ExternalRunners {
           promptHash: createHash("sha256").update(input.profile.systemPrompt).digest("hex"),
           args: entry.args,
           hosts: entry.inferenceHosts,
-          grant: this.installations.grant(input.profile.id),
+          grant: this.installations.grant(input.profile.id, entry.id),
+          companionHash: entry.companionHash,
           authenticationVersion: getSetting(this.db, `runner.authVersion.${entry.id}`) ?? 0,
           mcpPolicyHash: input.mcpPolicyHash,
         }),
@@ -476,13 +492,17 @@ export class ExternalRunners {
       }
       isolated = await this.isolate({
         command: entry.command,
+        companion: this.installations.companion(entry),
         args: entry.args,
         hosts: entry.inferenceHosts,
         credentials: nativeAccount
           ? nativeAccount.runner === "opencode"
             ? { OPENCODE_DISABLE_AUTOUPDATE: "true", OPENCODE_DISABLE_MODELS_FETCH: "true" }
             : {}
-          : { [entry.credentialName]: credential },
+          : {
+              [entry.credentialName]: credential,
+              ...(entry.companionHash ? { CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1" } : {}),
+            },
         signal: input.signal,
         home,
         stage: stage.directory,
@@ -546,6 +566,7 @@ export class ExternalRunners {
       } else {
         const acp = new AcpSession({
           ...options,
+          requireManualPermissions: !!entry.companionHash,
           clientRequest: async (method, params) => {
             check();
             if (method === "fs/read_text_file") {

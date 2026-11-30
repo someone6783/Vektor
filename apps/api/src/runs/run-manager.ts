@@ -188,11 +188,15 @@ export class RunManager {
       throw new RuntimeError("This runner does not support external-session resume.", 409);
     this.options.external.validateResume({ runner, profileId, channelId }, previousId);
   }
-  async revokeExternal(profileId: string): Promise<void> {
+  async revokeExternal(profileId: string, runner?: string): Promise<void> {
     for (const active of this.active.values())
-      if (active.profile.id === profileId && active.run.runner !== "native")
+      if (
+        active.profile.id === profileId &&
+        active.run.runner !== "native" &&
+        (!runner || active.run.runner === runner)
+      )
         this.cancel(active.run.id, "permissions_changed");
-    await this.options.external?.revokeProfile(profileId);
+    await this.options.external?.revokeProfile(profileId, runner);
   }
   async revokeExternalRunner(identity: string): Promise<void> {
     for (const active of this.active.values())

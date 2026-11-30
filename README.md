@@ -1,14 +1,14 @@
 # Vektor
 
-Vektor is a single-user, local-first AI workspace. The core workspace includes
+Vektor is a single-user, local-first personal AI assistant. Chat with OpenRouter,
+hand workspace tasks to Codex or Claude Code, and talk to Vektor by phone. The workspace includes
 profiles, channels and direct conversations, streamed Markdown chat with stop and
 regenerate, persisted run events, OpenRouter settings, file attachments, and
 context inclusion controls with token estimates, permissioned terminal tools,
 approvals, runtime timelines, an audit log, and emergency stop.
 Recurring jobs add time-zone-aware schedules, durable execution history, and channel delivery.
 
-The product plan lives in [docs/PLAN.md](docs/PLAN.md). Current work is
-[Phase 5 — Scheduling](docs/PLAN.md#phase-5--scheduling).
+The product plan lives in [docs/PLAN.md](docs/PLAN.md).
 
 ## Requirements for source builds
 
@@ -291,21 +291,22 @@ Windows native modules must be built on Windows. Installers are under
 shutdown. CI builds and checks both Windows and Linux payloads. See
 [installation](docs/INSTALLING.md) and [release operations](docs/RELEASING.md).
 
-### Codex and ACP runners
+### Claude Code, Codex and ACP runners
 
-Settings → Agent runner setup offers **Connect Codex** and **Connect OpenCode**.
+OpenRouter handles regular chat. To use a coding harness, open **Settings → Agent runner setup**.
+
+- **Connect Claude Code** downloads and verifies the [official Claude ACP bundle](https://github.com/agentclientprotocol/claude-agent-acp) on Linux x64 or arm64. Enter an Anthropic API key. Vektor runs the bundled Claude Code CLI in its isolated runner environment.
+- **Connect Codex** imports the backend user's Codex sign-in. Use Codex app-server 0.166.0 or 0.169.0.
+- **Connect OpenCode** connects an installed registry-verified OpenCode binary and supports free models.
+
 The cards automatically show executable paths using the backend user’s login-shell
-PATH and common installation folders. **Detect executables** refreshes the search.
-One action verifies the detected executable, imports its saved sign-in
-and enables it. Codex uses its ChatGPT account or API key; OpenCode supports free models without an account and can also use its own
-provider accounts. Neither requires Vektor's OpenRouter settings.
+PATH and common installation folders for Codex and OpenCode. **Detect executables**
+refreshes the search.
 
 Codex needs `codex login` (file credential storage). OpenCode can connect without
 sign-in for free models; `/connect` is optional for other providers. Detection checks PATH and common user installation locations,
 including native binaries behind npm launchers. Docker detects inside the container,
-not on the desktop host. Codex remains pinned to app-server 0.166.0; OpenCode must
-match its checksum-verified official ACP registry binary. Unsupported installations
-show an error. **Advanced setup** contains manual paths, other ACP agents, separate
+and requires those executables to be available to the backend. **Advanced setup** contains manual paths, other ACP agents, separate
 API keys and registry diagnostics. Model pickers load the selected runner’s catalog
 (Codex `model/list` or ACP session options), with a separate selection for each runner.
 
@@ -314,8 +315,9 @@ removed before session checkpoints. Host plugins and executable configuration ar
 not imported. Supported OpenCode account providers are OpenAI, Anthropic, Google,
 OpenCode and OpenRouter; custom providers use Advanced setup.
 
-Each profile needs an agent-specific workspace/inference grant and Full access with
-per-command approvals. No-terminal, Basic, Full Unrestricted, external browser/computer
+Grant workspace and model access once per runner for the same profile, then switch
+between them from the conversation's runner picker. Coding harnesses need Full
+access with per-command approvals. No-terminal, Basic, Full Unrestricted, external browser/computer
 control, remote ACP and package-only/unverifiable entries are rejected by these adapters.
 Native chat retains its existing modes and works without any external CLI.
 
@@ -330,6 +332,21 @@ approvals and available usage. Cancellation, emergency stop, scheduled approval 
 and crash recovery share Vektor's existing runtime. Restart never replays an interrupted
 prompt or silently switches runners. See [runner operations](docs/OPERATIONS.md#codex-and-acp-runners)
 for setup, packaging, supported boundaries, retention and verification.
+
+### Voice and phone calls
+
+Select **Read aloud** on an assistant reply to hear it using your device's speech synthesis.
+For two-way phone calls, open **Settings → Voice and phone calls** and enter your Twilio
+Account SID, Auth Token, voice-enabled Twilio number, and your phone number in
+international format. Supply a public HTTPS origin that forwards POST requests for
+`/voice/twilio/` to the Vektor API with the original path. The assistant uses
+[Twilio Programmable Voice](https://www.twilio.com/docs/voice/api/call-resource).
+
+Select **Call me** in a conversation, then press **1** when you answer. Vektor uses the
+selected profile, runner, and model. Speech transcripts and replies appear in the same
+chat. Calls take turns. For tool approvals or the full text of a long reply, open the
+conversation in Vektor. Phone turns can omit older messages to fit the model's context
+window. See [phone operations](docs/OPERATIONS.md#phone-calls) for webhook setup.
 
 ### MCP plugins
 

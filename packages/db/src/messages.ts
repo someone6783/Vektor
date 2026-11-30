@@ -145,13 +145,21 @@ export function createMessage(db: VektorDatabase, input: CreateMessageRecordInpu
   return toRecord(row);
 }
 
-export function deleteAssistantMessageForRun(db: VektorDatabase, runId: string): boolean {
-  const existing = db
+export function getAssistantMessageForRun(
+  db: VektorDatabase,
+  runId: string,
+): MessageRecord | undefined {
+  const row = db
     .select()
     .from(messages)
     .where(and(eq(messages.runId, runId), eq(messages.role, "assistant")))
     .get();
 
+  return row ? toRecord(row) : undefined;
+}
+
+export function deleteAssistantMessageForRun(db: VektorDatabase, runId: string): boolean {
+  const existing = getAssistantMessageForRun(db, runId);
   if (!existing) {
     return false;
   }

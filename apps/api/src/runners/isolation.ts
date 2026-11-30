@@ -143,6 +143,7 @@ sys.exit(subprocess.call(['/run/agent']+spec['args'],env=env,cwd=spec['cwd']))
 `;
 export async function isolatedRunner(options: {
   command: string;
+  companion?: string;
   args: string[];
   hosts: string[];
   credentials: Record<string, string>;
@@ -200,6 +201,7 @@ export async function isolatedRunner(options: {
       credential,
       "/run/credential",
     ];
+    if (options.companion) args.push("--ro-bind", realpathSync(options.companion), "/run/claude");
     if (options.caCertificate) args.push("--ro-bind", options.caCertificate, "/run/extra-ca.pem");
     if (options.stage)
       args.push(options.stageReadOnly ? "--ro-bind" : "--bind", options.stage, "/workspace");

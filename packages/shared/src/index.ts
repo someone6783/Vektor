@@ -16,3 +16,4 @@ export * from "./runners.js";
 export * from "./mcp.js";
 export * from "./git.js";
 export * from "./ssh.js";
+export * from "./voice.js";

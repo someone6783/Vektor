@@ -5,6 +5,7 @@ import { access, stat } from "node:fs/promises";
 import { constants } from "node:fs";
 import { basename, join } from "node:path";
 import {
+  CLAUDE_RUNNER_ID,
   configureRunnerSchema,
   grantSchema,
   type RunnerInstallations,
@@ -36,10 +37,9 @@ export function registerRunnerRoutes(
       authKind: entry.authKind ?? "separate-api-key",
       billing: "agent account/provider; separate from OpenRouter",
     })),
-    grants: listProfiles(db).map((profile) => ({
-      profileId: profile.id,
-      ...installations.grant(profile.id),
-    })),
+    grants: listProfiles(db).flatMap((profile) =>
+      installations.grants(profile.id).map((grant) => ({ profileId: profile.id, ...grant })),
+    ),
   }));
   app.get("/api/runners/:id/models", async (request) => {
     manager.assertCanStart();
@@ -129,6 +129,27 @@ export function registerRunnerRoutes(
       configuring = false;
     }
   });
+  app.post("/api/runners/claude/connect", async (request) => {
+    manager.assertCanStart();
+    const { key } = z
+      .object({ key: z.string().trim().min(8).max(512).optional() })
+      .strict()
+      .parse(request.body);
+    const credential = key ?? installations.credential(CLAUDE_RUNNER_ID);
+    if (!credential) throw new RuntimeError("Enter an Anthropic API key for Claude Code.", 400);
+    if (configuring) throw new RuntimeError("Another agent verification is active.", 409);
+    configuring = true;
+    try {
+      await installations.installClaude(setup, credential, async () => {
+        manager.assertCanStart();
+        await manager.revokeExternalRunner(CLAUDE_RUNNER_ID);
+        manager.assertCanStart();
+      });
+      return { connected: true };
+    } finally {
+      configuring = false;
+    }
+  });
   app.post("/api/runners/installations", async (request, reply) => {
     manager.assertCanStart();
     const input = configureRunnerSchema.parse(request.body);
@@ -175,8 +196,8 @@ export function registerRunnerRoutes(
     if (runner === "native" || runner === "cli")
       throw new RuntimeError("Select the external agent this profile grant applies to.", 409);
     const grant = { ...input, runner };
-    await manager.revokeExternal(id);
     installations.setGrant(id, grant);
+    await manager.revokeExternal(id, runner);
     return { grant };
   });
   app.delete("/api/runs/:runId/runner-checkpoint", async (request, reply) => {

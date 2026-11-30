@@ -43,7 +43,7 @@ export async function executableHash(command: string): Promise<string> {
 // Probes execute untrusted code too. No network, backend data, host home, shared
 // workspace or agent credentials are mounted. Only the supplied executable and
 // system runtimes are visible; adjacent package trees are never shared.
-export function isolatedProbe(command: string, args: string[]) {
+export function isolatedProbe(command: string, args: string[], companion?: string) {
   if (
     process.platform !== "linux" ||
     !existsSync("/usr/bin/bwrap") ||
@@ -69,6 +69,7 @@ export function isolatedProbe(command: string, args: string[]) {
       "--ro-bind",
       executable,
       "/run/agent",
+      ...(companion ? ["--ro-bind", realpathSync(companion), "/run/claude"] : []),
       "--setenv",
       "HOME",
       "/home/user",
@@ -111,7 +112,7 @@ export class RunnerSetup {
     );
     appendAudit(this.db, "runner.probe_removed", null, { executableHash: hash });
   }
-  async probe(input: ProbeInput): Promise<ProbeResult> {
+  async probe(input: ProbeInput, companion?: string, record = true): Promise<ProbeResult> {
     if (this.probing) throw new RuntimeError("Another runner probe is active.", 409);
     if (getSetting(this.db, "runtime.emergencyStopped") === true)
       throw new RuntimeError("Emergency stop is active.", 423);
@@ -128,7 +129,7 @@ export class RunnerSetup {
           ? ["app-server", "--listen", "stdio://"]
           : input.args;
       const options = {
-        ...isolatedProbe(command, args),
+        ...isolatedProbe(command, args, companion),
         timeoutMs: 8000,
         signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10_000)]),
         maxBytes: 1024 * 1024,
@@ -164,6 +165,7 @@ export class RunnerSetup {
           "Protocol handshake passed. Verify and add this executable, configure its separate credential, enable it and grant a profile workspace/inference access before execution.",
         agent,
       };
+      if (!record) return result;
       const previous = this.results().filter(
         (entry) => entry.command !== command || entry.interface !== input.interface,
       );

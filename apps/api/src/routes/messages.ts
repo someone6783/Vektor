@@ -1,7 +1,7 @@
+import { startConversationTurn } from "../conversation-turn.js";
 import { conversationProfile } from "../conversation-execution.js";
 import type { FastifyInstance } from "fastify";
 import {
-  createMessage,
   createRun,
   deleteAssistantMessageForRun,
   getActiveRun,
@@ -13,7 +13,6 @@ import {
   listMessages,
   listProfiles,
   listMessageAttachments,
-  linkMessageAttachments,
   type MessageRecord,
   type VektorDatabase,
 } from "@vektor/db";
@@ -96,92 +95,7 @@ export function registerMessageRoutes(
     const { channelId } = request.params as { channelId: string };
     const input = sendMessageSchema.parse(request.body);
 
-    const channel = getChannel(db, channelId);
-    if (!channel) {
-      return reply
-        .code(404)
-        .send(makeApiError("not_found", "Channel not found.", { requestId: request.id }));
-    }
-
-    if (getActiveRun(db, channelId)) {
-      return reply.code(409).send(
-        makeApiError("run_active", "A run is already active in this channel.", {
-          requestId: request.id,
-        }),
-      );
-    }
-
-    const profileId = input.profileId ?? channel.profileId ?? listProfiles(db)[0]?.id;
-    if (!profileId) {
-      return reply.code(409).send(
-        makeApiError("no_profile", "Create a profile before sending a message.", {
-          requestId: request.id,
-        }),
-      );
-    }
-
-    const profile = getProfile(db, profileId);
-    if (!profile || profile.archivedAt !== null) {
-      return reply.code(400).send(
-        makeApiError("invalid_profile", "The selected profile is not available.", {
-          requestId: request.id,
-        }),
-      );
-    }
-
-    const runner = input.runner ?? profile.runner ?? "native";
-    runManager.assertRunner(runner, conversationProfile(db, channelId, profile));
-    runManager.validateResume(runner, profile.id, channelId, input.resumeFromRunId);
-    if (runner !== "native" && input.reasoning && input.reasoning !== "auto")
-      throw new AttachmentError(
-        "Explicit reasoning overrides are not supported by this runner adapter. Select Auto.",
-        409,
-      );
-    const model = input.model ?? profile.model;
-    const prepared = await context.prepare(channelId, input, profileId);
-    if (!input.content.trim() && !prepared.attachments.length && !input.mcpContextIds?.length)
-      throw new AttachmentError("Write a message or include an attachment before sending.");
-    checkContextBudget(prepared.estimate, input.allowTruncation);
-    const chatMessages = await context.messages(prepared);
-    runManager.validateRunnerContext(runner, chatMessages);
-    runManager.assertCanStart();
-    if (getActiveRun(db, channelId))
-      return reply
-        .code(409)
-        .send(makeApiError("run_active", "A run is already active in this channel."));
-
-    const latestProfile = getProfile(db, profileId);
-    if (!latestProfile || latestProfile.archivedAt !== null)
-      throw new AttachmentError("The selected profile is no longer available.", 409);
-    runManager.assertRunner(runner, conversationProfile(db, channelId, latestProfile));
-    runManager.validateMcpContext(profileId, prepared.estimate);
-    const message = createMessage(db, {
-      channelId,
-      role: "user",
-      content: input.content,
-    });
-    linkMessageAttachments(
-      db,
-      message.id,
-      prepared.attachments.map((file) => file.id),
-    );
-
-    const run = createRun(db, {
-      channelId,
-      profileId,
-      userMessageId: message.id,
-      model,
-      runner,
-      context: prepared.estimate,
-      terminalMode: prepared.profile.terminalMode,
-    });
-
-    runManager.start({
-      run,
-      resumeFromRunId: input.resumeFromRunId,
-      profile: prepared.profile,
-      messages: chatMessages,
-    });
+    const { message, run } = await startConversationTurn(db, runManager, context, channelId, input);
 
     const response: SendMessageResponse = {
       message: serializeMessage(message),

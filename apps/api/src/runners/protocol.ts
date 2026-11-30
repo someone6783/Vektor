@@ -15,6 +15,7 @@ export type HarnessEvent =
 export interface SessionOptions extends Omit<RpcOptions, "notification" | "request"> {
   event: (event: HarnessEvent) => void;
   verifyControls?: boolean;
+  requireManualPermissions?: boolean;
   tool?: (name: string, input: unknown) => Promise<string>;
   clientRequest?: (method: string, params: Record<string, unknown>) => Promise<unknown>;
   // Hooks never grant capabilities from agent-supplied labels or metadata.
@@ -407,7 +408,13 @@ export class AcpSession {
     if (this.sessionId) throw new Error("A session already owns this connection.");
     const result = z
       .object({ sessionId: id, configOptions: z.array(z.record(z.unknown())).optional() })
-      .parse(await this.rpc.call("session/new", { cwd, mcpServers }));
+      .parse(
+        await this.rpc.call(
+          "session/new",
+          { cwd, mcpServers },
+          this.options.requireManualPermissions ? 45_000 : undefined,
+        ),
+      );
     this.readModelOption(result.configOptions);
     this.sessionId = result.sessionId;
     this.options.event({ type: "lifecycle", sessionId: this.sessionId, turnId: null });
@@ -419,7 +426,13 @@ export class AcpSession {
     const result = z
       .object({ configOptions: z.array(z.record(z.unknown())).optional() })
       .passthrough()
-      .parse(await this.rpc.call("session/load", { sessionId, cwd, mcpServers }));
+      .parse(
+        await this.rpc.call(
+          "session/load",
+          { sessionId, cwd, mcpServers },
+          this.options.requireManualPermissions ? 45_000 : undefined,
+        ),
+      );
     this.readModelOption(result.configOptions);
     this.sessionId = sessionId;
     this.options.event({ type: "lifecycle", sessionId, turnId: null });
@@ -481,6 +494,22 @@ export class AcpSession {
   }
   async prompt(text: string): Promise<void> {
     if (!this.sessionId || this.prompting) throw new Error("ACP session is not ready.");
+    if (this.options.requireManualPermissions) {
+      const result = z.object({ configOptions: z.array(object) }).parse(
+        await this.rpc.call("session/set_config_option", {
+          sessionId: this.sessionId,
+          configId: "mode",
+          value: "default",
+        }),
+      );
+      if (
+        !result.configOptions.some(
+          (option) =>
+            option.id === "mode" && option.category === "mode" && option.currentValue === "default",
+        )
+      )
+        throw new Error("Claude Code did not enforce manual tool permissions.");
+    }
     this.prompting = true;
     try {
       const result = z.object({ stopReason: z.string() }).parse(

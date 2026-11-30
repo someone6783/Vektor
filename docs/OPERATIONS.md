@@ -277,7 +277,7 @@ pending approvals and never replays input. Host-desktop attachment is not implem
 Native OpenRouter chat remains the default. Codex and ACP are separate execution
 backends, not OpenRouter model aliases. Existing profiles migrate to `native`;
 legacy `cli` history remains readable while the generic CLI adapter is reserved.
-The runner contract is version 1. Codex app-server is pinned to **0.166.0** and ACP
+The runner contract is version 1. Codex app-server is pinned to **0.166.0** and **0.169.0**, and ACP
 negotiates **protocol 1**. Unsupported versions/capabilities fail closed. Re-check
 [Codex app-server](https://learn.chatgpt.com/docs/app-server),
 [Codex authentication](https://learn.chatgpt.com/docs/auth), the
@@ -294,7 +294,8 @@ memory. Host/container policy can prohibit namespaces. A failed isolated probe i
 an unavailable state, never permission to launch an unsandboxed process. Native
 chat does not require these runner dependencies or a Codex installation.
 
-Install the external agent yourself from its publisher. For Docker, add a deliberate
+For Codex, OpenCode and other manually managed agents, install the external agent
+from its publisher. For Docker, add a deliberate
 read-only executable bind, such as `/absolute/host/codex:/opt/agents/codex:ro`, in a
 local compose override, then probe `/opt/agents/codex` inside Vektor. Do not mount a
 host home, Codex configuration directory, provider credential files or Docker socket.
@@ -305,6 +306,13 @@ ACP transport. ZIP distributions are currently unavailable; supported platform
 artifacts are raw executables or tar.gz/tgz, tar.bz2 and tar.xz archives.
 
 ### Quick connection
+
+Use **Connect Claude Code** with an Anthropic API key on Linux x64 or arm64. Vektor
+checks the registry's archive checksum, extracts the adapter and its bundled Claude
+CLI, and runs the ACP handshake in isolation. Both executables are checked before
+launch. Vektor stages the key for the run, allows inference to `api.anthropic.com`,
+and verifies Claude's manual permission mode before prompting. Connection verifies
+the bundle. Model entitlement is checked by a successful turn.
 
 Use **Connect Codex** or **Connect OpenCode** in Settings → Agent runner setup.
 The button detects the local executable, performs the isolated handshake and
@@ -329,6 +337,9 @@ Codex uses its built-in OpenAI provider, including ChatGPT sign-in, instead of
 Vektor's separate API-key provider. Neither quick connection requires OpenRouter.
 Version pins, official OpenCode archive verification, isolation and per-tool approvals
 remain enforced. Connection does not validate model entitlement; a successful turn does.
+
+Workspace and inference grants are keyed by profile and runner. Existing single-runner
+grants are read automatically when updating a profile's runner access.
 
 Detection runs as the backend user, including inside Docker. PATH and common user
 bin directories are searched; supported npm launchers resolve to their native binary.
@@ -498,3 +509,19 @@ included only when selected for a message.
 See [MCP operations](MCP.md) for the pinned protocol/SDK, packaging, isolation and network
 boundaries, schema/resource limits, context selection, artifact retention, backup,
 cancellation, crash recovery and verification commands.
+
+## Phone calls
+
+Vektor places an outbound call to the single number configured in **Settings → Voice and phone calls**. Use a voice-enabled Twilio number and enable Twilio dialing permissions for the destination country. Twilio trial accounts require a verified destination.
+
+The public HTTPS origin must route POST requests under `/voice/twilio/` to the Vektor API and preserve the path and form body. For example, in the TLS virtual host of an Nginx proxy running beside the API:
+
+```nginx
+location ^~ /voice/twilio/ {
+    proxy_pass http://127.0.0.1:8787;
+}
+```
+
+Vektor checks Twilio's request signature against the configured HTTPS URL and the account's Auth Token. The token is encrypted in backend storage. Keep the chat API on your private listener. [Twilio webhook security](https://www.twilio.com/docs/usage/security)
+
+The call starts with a keypad confirmation. Once accepted, Twilio transcribes each spoken turn and reads the assistant's reply. The text goes through the selected runner and appears in chat. Vektor saves text and does not request audio recording. Calls end after silence or five minutes. Live call state is held in memory, so a backend restart ends the interactive session. Tool approvals are available in the Vektor conversation while the phone turn is processing.
