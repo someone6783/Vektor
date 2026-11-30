@@ -12,6 +12,7 @@ import {
 } from "@vektor/shared";
 import { Modal } from "./Modal";
 import type { ApiClient } from "../lib/api";
+import { ErrorNotice, Notice } from "./Notice";
 
 export function ConversationSettings({
   channel,
@@ -40,7 +41,9 @@ export function ConversationSettings({
       ? "Codex"
       : selectedRunner === "acp:opencode"
         ? "OpenCode"
-        : "This agent";
+        : selectedRunner === "acp:claude-acp"
+          ? "Claude Code"
+          : "This agent";
   const [grant, setGrant] = useState({ workspace: false, inference: false });
   const [grantLoaded, setGrantLoaded] = useState(false);
   const [agentAvailable, setAgentAvailable] = useState(false);
@@ -169,7 +172,9 @@ export function ConversationSettings({
                 {!grantLoaded ? (
                   <p role="status">Loading agent access…</p>
                 ) : !agentAvailable ? (
-                  <p role="alert">Connect {agentName} in Agent runner setup first.</p>
+                  <Notice compact tone="warning">
+                    Connect {agentName} in Settings → Agent runner setup first.
+                  </Notice>
                 ) : null}
                 <label>
                   <input
@@ -291,7 +296,7 @@ export function ConversationSettings({
             ) : null}
           </>
         )}
-        {error ? <p role="alert">{error}</p> : null}
+        {error ? <ErrorNotice error={error} /> : null}
         <button
           className="header-control"
           type="submit"

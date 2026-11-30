@@ -9,6 +9,7 @@ import {
   type Profile,
 } from "@vektor/shared";
 import type { ApiClient } from "../lib/api";
+import { ErrorNotice } from "./Notice";
 
 const field = "rounded border border-white/15 bg-slate-950 p-2 text-sm";
 const button = "rounded border border-white/15 px-3 py-1.5 text-xs disabled:opacity-40";
@@ -413,11 +414,7 @@ export function McpSettings({ client, profiles }: { client: ApiClient; profiles:
       <button className={button} disabled={busy} onClick={() => void action(load)}>
         Load MCP settings
       </button>
-      {error ? (
-        <p role="alert" className="text-sm text-rose-300">
-          {error}
-        </p>
-      ) : null}
+      {error ? <ErrorNotice error={error} /> : null}
       {setup ? (
         <>
           <label className="mcp-profile-field block text-sm">

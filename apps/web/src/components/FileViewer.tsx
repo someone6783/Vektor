@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { ApiClient } from "../lib/api";
+import { ErrorNotice } from "./Notice";
 
 export function FileViewer({
   client,
@@ -60,9 +61,7 @@ export function FileViewer({
           : "Current working-tree file content."}
       </p>
       {error ? (
-        <p role="alert" className="mt-3 text-xs text-rose-300">
-          {error}
-        </p>
+        <ErrorNotice compact className="mt-3" error={error} />
       ) : !result ? (
         <p role="status">Loading…</p>
       ) : (

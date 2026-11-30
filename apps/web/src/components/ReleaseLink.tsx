@@ -26,7 +26,8 @@ export function ReleaseLink({ href, children }: { href: string; children: ReactN
       </a>
       {error ? (
         <span role="alert" className="ml-2 text-amber-200">
-          Open this release URL in your browser: {href}
+          Couldn't open the link automatically. Open it in your browser:{" "}
+          <code className="break-all">{href}</code>
         </span>
       ) : null}
     </span>

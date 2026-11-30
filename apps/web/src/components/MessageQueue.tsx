@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Icon } from "./Icon";
 import type { Channel } from "@vektor/shared";
 import type { QueuedMessage, useMessageQueue } from "../lib/useMessageQueue";
+import { ErrorNotice } from "./Notice";
 
 function permissionIssue(item: QueuedMessage) {
   return (
@@ -74,29 +75,37 @@ function QueueItem({
       </div>
       {item.error ? (
         <div className="queue-error">
-          <p role="alert" className="text-rose-300">
-            {needsPermissions
-              ? "This agent needs approved tool access. Review permissions to continue."
-              : item.error}
-          </p>
-          {needsPermissions && onReviewPermissions ? (
-            <button type="button" onClick={() => onReviewPermissions(item)}>
-              Review permissions
-            </button>
-          ) : null}
-          {!needsPermissions ? (
-            <label className="my-2 flex items-center gap-2">
-              <input
-                type="checkbox"
-                checked={allowTruncation}
-                onChange={(event) => setAllowTruncation(event.target.checked)}
-              />
-              Allow omitting older history if needed
-            </label>
-          ) : null}
-          <button type="button" onClick={() => queue.retry(item.id, allowTruncation)}>
-            Retry
-          </button>
+          <ErrorNotice
+            compact
+            title={needsPermissions ? "Tool access needed" : "This message wasn't sent"}
+            error={
+              needsPermissions
+                ? "This agent needs approved tool access. Review permissions to continue."
+                : item.error
+            }
+            actions={
+              <>
+                {needsPermissions && onReviewPermissions ? (
+                  <button type="button" onClick={() => onReviewPermissions(item)}>
+                    Review permissions
+                  </button>
+                ) : null}
+                {!needsPermissions ? (
+                  <label className="flex items-center gap-2 text-slate-300">
+                    <input
+                      type="checkbox"
+                      checked={allowTruncation}
+                      onChange={(event) => setAllowTruncation(event.target.checked)}
+                    />
+                    Allow omitting older history if needed
+                  </label>
+                ) : null}
+                <button type="button" onClick={() => queue.retry(item.id, allowTruncation)}>
+                  Retry
+                </button>
+              </>
+            }
+          />
         </div>
       ) : null}
     </li>

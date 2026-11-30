@@ -113,3 +113,13 @@ it("keeps current context separate from cumulative usage, including after compac
   expect(live.context?.totalTokens).toBe(2010);
   expect(live.usage?.totalTokens).toBe(20300);
 });
+
+it("keeps the failure reason reported by the service", () => {
+  const failed = applyRunEvent(startLiveRun("run"), {
+    runId: "run",
+    seq: 1,
+    type: "run.failed",
+    error: "Provider unavailable",
+  });
+  expect(failed).toMatchObject({ status: "failed", error: "Provider unavailable" });
+});

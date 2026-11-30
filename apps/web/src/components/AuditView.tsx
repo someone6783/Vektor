@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { AuditEntry } from "@vektor/shared";
 import type { ApiClient } from "../lib/api";
+import { ErrorNotice } from "./Notice";
 
 export function AuditView({ client }: { client: ApiClient }) {
   const [entries, setEntries] = useState<AuditEntry[]>([]);
@@ -45,11 +46,7 @@ export function AuditView({ client }: { client: ApiClient }) {
           Refresh audit
         </button>
       </div>
-      {error ? (
-        <p role="alert" className="text-rose-300">
-          {error}
-        </p>
-      ) : null}
+      {error ? <ErrorNotice compact error={error} /> : null}
       <ol className="space-y-2">
         {entries.map((entry) => (
           <li key={entry.id} className="rounded border border-white/10 p-3 text-xs">
@@ -57,10 +54,10 @@ export function AuditView({ client }: { client: ApiClient }) {
               <summary className="cursor-pointer">
                 {new Date(entry.createdAt).toLocaleString()} · {entry.action}
               </summary>
-              <p className="mt-2 font-mono text-[10px] text-slate-500">
+              <p className="mt-2 font-mono text-[11px] text-slate-500">
                 {entry.runId ?? "Global runtime"}
               </p>
-              <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap break-all text-[11px]">
+              <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap break-all text-xs">
                 {JSON.stringify(entry.details, null, 2)}
               </pre>
             </details>

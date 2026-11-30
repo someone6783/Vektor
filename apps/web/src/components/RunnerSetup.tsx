@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { RunnerId, Profile, RunnerInstallationView, RunnerSetupView } from "@vektor/shared";
 import type { ApiClient } from "../lib/api";
+import { ErrorNotice, Notice } from "./Notice";
 
 function InstallationCard({
   entry,
@@ -89,7 +90,9 @@ export function RunnerSetup({
   onInstallations?: (entries: RunnerInstallationView[]) => void;
 }) {
   const [data, setData] = useState<RunnerSetupView | null>(null);
-  const [connecting, setConnecting] = useState<"codex" | "opencode" | null>(null);
+  const [connecting, setConnecting] = useState<"codex" | "opencode" | "claude" | null>(null);
+  const [claudeKey, setClaudeKey] = useState("");
+  const [grantSelections, setGrantSelections] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -128,7 +131,9 @@ export function RunnerSetup({
     try {
       setDiscovered((await client.discoverRunners()).executables);
     } catch {
-      setDetectionError("Could not detect executables. Retry detection.");
+      setDetectionError(
+        "Couldn't check for installed agents. Use Detect executables to try again.",
+      );
     } finally {
       setDetecting(false);
     }
@@ -142,7 +147,10 @@ export function RunnerSetup({
         if (active) setDiscovered(result.executables);
       })
       .catch(() => {
-        if (active) setDetectionError("Could not detect executables. Retry detection.");
+        if (active)
+          setDetectionError(
+            "Couldn't check for installed agents. Use Detect executables to try again.",
+          );
       })
       .finally(() => {
         if (active) setDetecting(false);
@@ -157,6 +165,16 @@ export function RunnerSetup({
     await action(async () => {
       await client.connectRunner(runner);
       setNotice(`${runner === "codex" ? "Codex" : "OpenCode"} connected. Choose a profile below.`);
+    });
+    setConnecting(null);
+  }
+  async function connectClaude() {
+    setConnecting("claude");
+    setNotice("");
+    await action(async () => {
+      await client.connectClaude(claudeKey.trim() || undefined);
+      setClaudeKey("");
+      setNotice("Claude Code connected. Choose a profile below.");
     });
     setConnecting(null);
   }
@@ -183,6 +201,9 @@ export function RunnerSetup({
       setBusy(false);
     }
   }
+  const claude = data?.installations?.find((entry) => entry.id === "acp:claude-acp");
+  const claudeConnected =
+    claude?.enabled && claude.credentialConfigured && claude.compatible !== false;
   return (
     <section className="runner-setup rounded-2xl border border-white/10 bg-white/[0.02] p-5">
       <h2 className="text-sm font-semibold">Agent runner setup</h2>
@@ -248,14 +269,59 @@ export function RunnerSetup({
             </article>
           );
         })}
+        <article className="native-runner-card">
+          <div className="flex items-center justify-between gap-2">
+            <h3>Claude Code</h3>
+            <span className={claudeConnected ? "text-emerald-300" : "text-slate-400"}>
+              {claudeConnected ? "Connected" : claude ? "Configured" : "Not connected"}
+            </span>
+          </div>
+          <p className="text-slate-400">
+            Installs the verified Claude Code adapter on the backend.
+          </p>
+          <label className="grid gap-1">
+            Anthropic API key
+            <input
+              className="min-w-0 rounded border border-white/10 bg-slate-950 p-2"
+              type="password"
+              autoComplete="off"
+              value={claudeKey}
+              onChange={(event) => setClaudeKey(event.target.value)}
+              placeholder={claude?.credentialConfigured ? "Saved key" : undefined}
+            />
+          </label>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={busy || (!claude?.credentialConfigured && claudeKey.trim().length < 8)}
+              onClick={() => void connectClaude()}
+            >
+              {connecting === "claude"
+                ? "Installing and verifying…"
+                : claudeConnected
+                  ? "Reconnect Claude Code"
+                  : "Connect Claude Code"}
+            </button>
+            {claude?.enabled ? (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void action(() => client.enableRunner(claude.id, false))}
+              >
+                Disable Claude Code
+              </button>
+            ) : null}
+          </div>
+          {claude ? <span className="text-slate-500">Adapter version {claude.version}</span> : null}
+        </article>
       </div>
       <button type="button" disabled={busy || detecting} onClick={() => void detectExecutables()}>
         {detecting ? "Detecting executables…" : "Detect executables"}
       </button>
       {detectionError ? (
-        <p role="status" className="text-xs text-slate-400">
+        <Notice compact tone="warning" className="mt-2">
           {detectionError}
-        </p>
+        </Notice>
       ) : null}
       <p className="mt-2 text-xs text-slate-500">
         Finds and verifies the executable on the backend machine. OpenCode supports free models
@@ -266,11 +332,7 @@ export function RunnerSetup({
           {notice}
         </p>
       ) : null}
-      {error ? (
-        <p role="alert" className="mt-2 text-xs text-rose-300">
-          {error}
-        </p>
-      ) : null}
+      {error ? <ErrorNotice className="mt-2" error={error} /> : null}
       {data && profiles.length ? (
         <div className="mt-4 border-t border-white/10 pt-3 text-xs">
           <h3 className="font-semibold">Profile grants</h3>
@@ -279,10 +341,12 @@ export function RunnerSetup({
             approvals.
           </p>
           {profiles.map((profile) => {
-            const grant = data.grants?.find((grant) => grant.profileId === profile.id) ?? {
+            const grants = data.grants?.filter((grant) => grant.profileId === profile.id) ?? [];
+            const selected = grantSelections[profile.id] ?? grants[0]?.runner ?? "";
+            const grant = grants.find((grant) => grant.runner === selected) ?? {
               workspace: false,
               inference: false,
-              runner: undefined,
+              runner: selected ? (selected as RunnerId) : undefined,
             };
             return (
               <div key={profile.id} className="runner-grant mt-3 flex flex-wrap items-center gap-3">
@@ -292,16 +356,9 @@ export function RunnerSetup({
                   className="rounded bg-slate-950 p-1"
                   value={grant.runner ?? ""}
                   disabled={busy}
-                  onChange={(event) => {
-                    if (event.target.value)
-                      void action(() =>
-                        client.runnerGrant(profile.id, {
-                          runner: event.target.value as RunnerId,
-                          workspace: false,
-                          inference: false,
-                        }),
-                      );
-                  }}
+                  onChange={(event) =>
+                    setGrantSelections({ ...grantSelections, [profile.id]: event.target.value })
+                  }
                 >
                   <option value="">Select an agent for this profile</option>
                   {data.installations?.map((entry) => (
@@ -317,7 +374,9 @@ export function RunnerSetup({
                 {(["workspace", "inference"] as const).map((capability) => (
                   <label key={capability}>
                     <input
-                      disabled={busy || !grant.runner}
+                      disabled={
+                        busy || !data.installations?.some((entry) => entry.id === grant.runner)
+                      }
                       type="checkbox"
                       aria-label={`${profile.name} runner ${capability} access`}
                       checked={grant[capability]}
@@ -522,7 +581,7 @@ export function RunnerSetup({
                     <option value="acp:opencode">OpenCode · refresh registry to verify</option>
                   ) : null}
                   {data.registry?.agents
-                    .filter((entry) => entry.id !== "codex-acp")
+                    .filter((entry) => !["codex-acp", "claude-acp"].includes(entry.id))
                     .map((entry) => (
                       <option key={entry.id} value={`acp:${entry.id}`}>
                         {entry.name} {entry.version}
@@ -567,7 +626,7 @@ export function RunnerSetup({
                     onChange={(event) => setTrust(event.target.checked)}
                   />{" "}
                   I verified this local Codex executable and approve pinning the displayed hash.
-                  Only Codex 0.166.0 is supported.
+                  Supported versions are Codex 0.166.0 and 0.169.0.
                 </label>
               ) : (
                 <p className="text-slate-400">

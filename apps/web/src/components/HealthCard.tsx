@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { healthResponseSchema, type HealthResponse } from "@vektor/shared";
 import { apiFetch } from "../lib/transport";
+import { Notice } from "./Notice";
 
 type HealthState =
   { kind: "loading" } | { kind: "ok"; data: HealthResponse } | { kind: "error"; message: string };
@@ -8,7 +9,7 @@ type HealthState =
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <dt className="text-[11px] uppercase tracking-wide text-slate-500">{label}</dt>
+      <dt className="text-xs uppercase tracking-wide text-slate-500">{label}</dt>
       <dd className="mt-1 font-mono text-xs text-slate-200">{value}</dd>
     </div>
   );
@@ -94,10 +95,10 @@ export function HealthCard() {
       </div>
 
       {state.kind === "error" ? (
-        <p className="mt-4 rounded-lg border border-rose-400/20 bg-rose-400/5 p-3 text-xs leading-5 text-rose-200">
-          {state.message}. Start the API with <code className="font-mono">pnpm dev</code> or{" "}
-          <code className="font-mono">docker compose up</code>.
-        </p>
+        <Notice className="mt-4" title="The Vektor service isn't responding" detail={state.message}>
+          Start it with <code className="font-mono">pnpm dev</code> or{" "}
+          <code className="font-mono">docker compose up</code>, then check again.
+        </Notice>
       ) : state.kind === "ok" ? (
         <>
           <dl className="mt-5 grid grid-cols-2 gap-4">
@@ -106,7 +107,7 @@ export function HealthCard() {
             <Stat label="Uptime" value={`${state.data.uptimeSeconds}s`} />
             <Stat label="Instance" value={state.data.instanceId.slice(0, 8)} />
           </dl>
-          <p className="mt-4 text-[11px] text-slate-500">Last checked {checkedAt || "just now"}.</p>
+          <p className="mt-4 text-xs text-slate-500">Last checked {checkedAt || "just now"}.</p>
         </>
       ) : (
         <div className="mt-5 animate-pulse space-y-3">

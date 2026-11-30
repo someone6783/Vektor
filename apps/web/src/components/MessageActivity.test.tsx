@@ -92,3 +92,15 @@ it("shows thinking content under a collapsible Thinking title in live and saved 
   expect(await screen.findByText("Thinking")).toBeInTheDocument();
   expect(screen.getByText("Compare the available options.")).toBeInTheDocument();
 });
+
+it("explains why a saved reply failed using the recorded run error", async () => {
+  const client = new ApiClient("test");
+  vi.spyOn(client, "runDetails").mockResolvedValue({
+    run: { error: 'Provider error: {"error":{"message":"Rate limit exceeded"}}' },
+    tools: [],
+  } as unknown as Awaited<ReturnType<ApiClient["runDetails"]>>);
+  render(<MessageActivity client={client} runId="run" failed />);
+  const alert = screen.getByRole("alert");
+  expect(alert).toHaveTextContent("This reply didn't finish");
+  expect(await screen.findByText("Provider error: Rate limit exceeded.")).toBeInTheDocument();
+});

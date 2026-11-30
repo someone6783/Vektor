@@ -207,7 +207,7 @@ export function StreamDemo() {
       <div className="mt-5">
         <label
           htmlFor="access-token"
-          className="text-[11px] font-medium uppercase tracking-wide text-slate-500"
+          className="text-xs font-medium uppercase tracking-wide text-slate-500"
         >
           Access token
         </label>
@@ -220,7 +220,7 @@ export function StreamDemo() {
           autoComplete="off"
           className="mt-2 w-full rounded-lg border border-white/10 bg-slate-950 px-3 py-2 font-mono text-xs text-slate-200 outline-none transition focus:border-emerald-400/50 focus:ring-2 focus:ring-emerald-400/10"
         />
-        <p className="mt-1 text-[11px] text-slate-500">
+        <p className="mt-1 text-xs text-slate-500">
           Stored in this browser only. The API requires it on every{" "}
           <code className="font-mono">/api/*</code> request.
         </p>
@@ -268,7 +268,7 @@ export function StreamDemo() {
       ) : null}
 
       <div className="mt-5 rounded-xl border border-white/10 bg-slate-950/80 p-4">
-        <div className="flex items-center justify-between text-[11px] uppercase tracking-wide text-slate-500">
+        <div className="flex items-center justify-between text-xs uppercase tracking-wide text-slate-500">
           <span>Assistant output</span>
           <span>
             {events.length} events · seq {lastSeq}
@@ -280,7 +280,7 @@ export function StreamDemo() {
       </div>
 
       <div className="mt-4">
-        <div className="flex items-center justify-between text-[11px] uppercase tracking-wide text-slate-500">
+        <div className="flex items-center justify-between text-xs uppercase tracking-wide text-slate-500">
           <span>Latest frames</span>
           <span>seq / type / payload</span>
         </div>
@@ -293,7 +293,7 @@ export function StreamDemo() {
             events.slice(-7).map((event) => (
               <li
                 key={`${event.runId}-${event.seq}`}
-                className="grid grid-cols-[3rem_9rem_1fr] items-baseline gap-2 rounded-lg bg-white/[0.02] px-3 py-2 font-mono text-[11px]"
+                className="grid grid-cols-[3rem_9rem_1fr] items-baseline gap-2 rounded-lg bg-white/[0.02] px-3 py-2 font-mono text-xs"
               >
                 <span className="text-slate-500">{event.seq}</span>
                 <span className="truncate text-emerald-300">{event.type}</span>

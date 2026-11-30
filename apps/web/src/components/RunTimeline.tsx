@@ -4,6 +4,7 @@ import type { ApiClient } from "../lib/api";
 import { BrowserPanel } from "./BrowserPanel";
 import { ComputerPanel } from "./ComputerPanel";
 import { mcpToolLabel } from "../lib/mcp";
+import { ErrorNotice } from "./Notice";
 
 function McpArtifact({ client, output }: { client: ApiClient; output: string }) {
   const [text, setText] = useState<string | null>(null),
@@ -45,7 +46,7 @@ function McpArtifact({ client, output }: { client: ApiClient; output: string }) 
       >
         Delete MCP artifact
       </button>
-      {error ? <p role="alert">{error}</p> : null}
+      {error ? <ErrorNotice compact error={error} /> : null}
       {text !== null ? (
         <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-all">{text}</pre>
       ) : null}
@@ -117,11 +118,7 @@ export function RunTimeline({
   return (
     <details className="run-timeline max-h-64 shrink-0 overflow-auto border-b border-white/10 px-6 py-2 text-xs">
       <summary className="cursor-pointer text-slate-400">Run timeline and tool calls</summary>
-      {error ? (
-        <p role="alert" className="mt-2 text-rose-300">
-          {error}
-        </p>
-      ) : null}
+      {error ? <ErrorNotice compact className="mt-2" error={error} /> : null}
       <div className="my-2 flex gap-2">
         <select
           aria-label="Inspect run"
@@ -199,10 +196,10 @@ export function RunTimeline({
               <summary className="cursor-pointer">
                 {mcpToolLabel(tool.name, tool.input)} · {tool.status}
               </summary>
-              <pre className="my-2 whitespace-pre-wrap break-all text-[11px]">
+              <pre className="my-2 whitespace-pre-wrap break-all text-xs">
                 {JSON.stringify(tool.input, null, 2)}
               </pre>
-              <pre className="max-h-36 overflow-auto whitespace-pre-wrap break-all text-[11px] text-slate-400">
+              <pre className="max-h-36 overflow-auto whitespace-pre-wrap break-all text-xs text-slate-400">
                 {tool.output || "Waiting for output…"}
               </pre>
               {tool.name.startsWith("vektor_mcp_") ? (
@@ -239,7 +236,7 @@ export function RunTimeline({
               active={details.run.status === "running"}
             />
           ) : null}
-          <ol className="space-y-1 text-[10px] text-slate-500">
+          <ol className="space-y-1 text-[11px] text-slate-500">
             {details.events.map((event) => (
               <li key={event.seq}>
                 {event.seq} · {event.type}

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { type ModelInfo, type ReasoningEffort, type RunnerId } from "@vektor/shared";
 import type { ApiClient } from "../lib/api";
 import { useAnchoredMenu } from "../lib/useAnchoredMenu";
+import { ErrorNotice } from "./Notice";
 
 const FAVORITES_KEY = "vektor.favoriteModels";
 function readFavorites(): string[] {
@@ -169,12 +170,16 @@ export function ModelPicker({
           />
           {loading ? <p role="status">Loading models…</p> : null}
           {error ? (
-            <p role="alert">
-              {error}{" "}
-              <button type="button" onClick={() => setRefresh((value) => value + 1)}>
-                Retry
-              </button>
-            </p>
+            <ErrorNotice
+              compact
+              className="mb-2"
+              error={error}
+              actions={
+                <button type="button" onClick={() => setRefresh((value) => value + 1)}>
+                  Retry
+                </button>
+              }
+            />
           ) : null}
           <div role="listbox" aria-label="Available models">
             {filtered.map((item) => (

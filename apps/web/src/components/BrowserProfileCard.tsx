@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { DefaultBrowserProfile, BrowserCapabilities } from "@vektor/shared";
 import type { ApiClient } from "../lib/api";
+import { ErrorNotice } from "./Notice";
 
 export function BrowserProfileCard({ client }: { client: ApiClient }) {
   const [info, setInfo] = useState<DefaultBrowserProfile | null>(null);
@@ -76,15 +77,11 @@ export function BrowserProfileCard({ client }: { client: ApiClient }) {
           {info.error ? "The last save failed; previous saved state was retained." : ""}
         </p>
       ) : null}
-      <p className="mt-2 text-[10px]">
+      <p className="mt-2 text-[11px]">
         One run can use the default profile at a time. Disconnect keeps its saved state; reset
         removes it. Reset does not sign out remote sessions or erase existing backups.
       </p>
-      {error ? (
-        <p role="alert" className="mt-2 text-rose-300">
-          {error}
-        </p>
-      ) : null}
+      {error ? <ErrorNotice className="mt-2" error={error} /> : null}
     </section>
   );
 }

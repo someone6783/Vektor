@@ -81,7 +81,8 @@ function ChannelRow({
             value={value}
             onChange={(event) => setValue(event.target.value)}
             onBlur={() => void save()}
-            className="min-w-0 flex-1 rounded-md border border-accent-400/40 bg-slate-950 px-2 py-1 text-xs text-slate-100 outline-none"
+            aria-label="Conversation name"
+            className="min-w-0 flex-1 rounded-lg border border-accent-400/40 bg-slate-950 px-2.5 py-1.5 text-sm text-slate-100"
           />
         </form>
       ) : (
@@ -91,12 +92,10 @@ function ChannelRow({
             onClick={onSelect}
             aria-current={active ? "page" : undefined}
             title={channel.name}
-            className={`min-w-0 flex-1 truncate rounded-md px-2 py-1.5 text-left text-sm transition ${
-              active ? "font-medium" : "text-slate-400 hover:text-slate-200"
-            }`}
+            className={`min-w-0 flex-1 truncate text-left ${active ? "font-medium" : ""}`}
           >
             <span className="channel-prefix" aria-hidden="true">
-              {channel.kind === "dm" ? <Icon name="chat" /> : "#"}
+              <Icon name={channel.kind === "dm" ? "chat" : "hash"} />
             </span>
             <span className="channel-name">{channel.name}</span>
           </button>
@@ -107,7 +106,6 @@ function ChannelRow({
                 setValue(channel.name);
                 setEditing(true);
               }}
-              className="text-slate-200 hover:bg-white/5"
             >
               <Icon name="edit" /> Rename
             </button>
@@ -204,18 +202,20 @@ export function Sidebar({
               .finally(() => setBusy(false));
           }}
         >
-          <Icon name="edit" />
+          <Icon name="compose" />
           <span>New chat</span>
-          <span aria-hidden="true">+</span>
         </button>
-        <input
-          className="conversation-search"
-          aria-label="Search conversations"
-          placeholder="Search conversations…"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          type="search"
-        />
+        <label className="sidebar-search">
+          <Icon name="search" />
+          <input
+            className="conversation-search"
+            aria-label="Search conversations"
+            placeholder="Search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            type="search"
+          />
+        </label>
       </div>
       <nav
         className="sidebar-conversations flex min-h-0 flex-1 flex-col overflow-y-auto px-2 py-2"
@@ -250,7 +250,7 @@ export function Sidebar({
               setDraft("");
             }}
           >
-            + New channel
+            <Icon name="plus" /> New channel
           </button>
         </details>
         {settled.length ? (
@@ -285,35 +285,36 @@ export function Sidebar({
             void submit();
           }}
         >
-          <label className="text-[10px] uppercase tracking-wide text-slate-500">Channel name</label>
+          <label htmlFor="new-channel-name" className="text-xs font-medium text-slate-300">
+            Channel name
+          </label>
           <input
+            id="new-channel-name"
             autoFocus
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
             placeholder="research"
-            className="mt-1 w-full rounded-md border border-white/10 bg-slate-950 px-2 py-1.5 text-xs text-slate-100 outline-none focus:border-accent-400/50"
+            className="mt-1.5 w-full rounded-lg border border-white/10 bg-slate-950 px-2.5 py-1.5 text-sm text-slate-100"
           />
-          <div className="mt-2 flex gap-2">
+          <div className="mt-2.5 flex gap-2">
             <button
               type="submit"
               disabled={busy || draft.trim().length === 0}
-              className="rounded-md bg-accent-400 px-2 py-1 text-[11px] font-semibold text-slate-950 disabled:opacity-40"
+              className="rounded-lg bg-accent-400 px-3 text-xs font-semibold text-slate-950 disabled:opacity-40"
             >
               Create
             </button>
             <button
               type="button"
               onClick={() => setCreating(false)}
-              className="rounded-md border border-white/10 px-2 py-1 text-[11px] text-slate-300"
+              className="rounded-lg border border-white/10 px-3 text-xs text-slate-300 hover:bg-white/5"
             >
               Cancel
             </button>
           </div>
         </form>
       ) : (
-        <p className="border-t border-white/5 px-4 py-3 text-[10px] leading-4 text-slate-600">
-          Vektor v{APP_VERSION}
-        </p>
+        <p className="sidebar-footer">Vektor v{APP_VERSION}</p>
       )}
     </aside>
   );

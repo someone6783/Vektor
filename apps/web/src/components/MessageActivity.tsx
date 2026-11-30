@@ -147,10 +147,13 @@ export function MessageActivity({
   client,
   runId,
   content = "",
+  failed = false,
 }: {
   client: ApiClient;
   runId: string;
   content?: string;
+  /** Show why the run failed once its details load. */
+  failed?: boolean;
 }) {
   const [details, setDetails] = useState<RunDetails | null>(null);
   useEffect(() => {
@@ -169,14 +172,34 @@ export function MessageActivity({
     };
   }, [client, runId]);
   const replay = details?.transcript?.reduce(applyRunEvent, startLiveRun(runId));
+  const failure = failed ? <RunFailure error={details?.run.error ?? replay?.error} /> : null;
   if (replay && replay.blocks.length && replay.text === content) {
-    return <RunContent live={{ ...replay, status: "completed", tools: details!.tools }} />;
+    return (
+      <>
+        <RunContent live={{ ...replay, status: "completed", tools: details!.tools }} />
+        {failure}
+      </>
+    );
   }
   return (
     <>
       {content ? <TextBlock>{content}</TextBlock> : null}
       {details ? <ToolActivity tools={details.tools} /> : null}
+      {failure}
     </>
   );
 }
+
+/** Explains why a reply ended early, using the service's own reason when it has one. */
+export function RunFailure({ error }: { error?: string | null }) {
+  return (
+    <ErrorNotice
+      className="message-failure"
+      title="This reply didn't finish"
+      error={error}
+      fallback="The run stopped before it could finish. No reason was recorded."
+    />
+  );
+}
 import { mcpToolLabel } from "../lib/mcp";
+import { ErrorNotice } from "./Notice";

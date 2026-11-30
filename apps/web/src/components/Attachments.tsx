@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { Attachment } from "@vektor/shared";
 import type { ApiClient } from "../lib/api";
+import { ErrorNotice } from "./Notice";
 
 export function AttachmentPreview({
   file,
@@ -53,7 +54,7 @@ export function AttachmentPreview({
             Close preview
           </button>
         </div>
-        {error ? <p role="alert">{error}</p> : null}
+        {error ? <ErrorNotice compact error={error} /> : null}
         {file.kind === "image" ? (
           url ? (
             <img src={url} alt={file.filename} className="max-h-[60vh] max-w-full object-contain" />

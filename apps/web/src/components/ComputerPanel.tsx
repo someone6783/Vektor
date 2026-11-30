@@ -6,6 +6,7 @@ import {
   type ComputerState,
 } from "@vektor/shared";
 import type { ApiClient } from "../lib/api";
+import { ErrorNotice } from "./Notice";
 
 export function ComputerPanel({
   client,
@@ -118,7 +119,7 @@ export function ComputerPanel({
       <p className="font-medium text-violet-300">
         Isolated computer · {state?.mode ?? "off"} · {state?.app ?? "no app"}
       </p>
-      <p className="text-[11px] text-slate-400">
+      <p className="text-xs text-slate-400">
         {capabilities?.available
           ? `Virtual desktop on the backend (${state?.width ?? 0}×${state?.height ?? 0}). The user's real desktop is not controlled.`
           : (capabilities?.reason ?? "Checking backend computer support…")}
@@ -130,11 +131,11 @@ export function ComputerPanel({
           className="w-full rounded border border-white/10 bg-black object-contain"
         />
       ) : (
-        <p className="rounded border border-dashed border-white/10 p-4 text-center text-[11px] text-slate-500">
+        <p className="rounded border border-dashed border-white/10 p-4 text-center text-xs text-slate-500">
           {state?.active ? "Waiting for the first screenshot…" : "The desktop starts on demand."}
         </p>
       )}
-      <div className="flex flex-wrap items-center gap-2 text-[11px]">
+      <div className="flex flex-wrap items-center gap-2 text-xs">
         <span>
           phase {state?.phase ?? "idle"} · {state?.actions ?? 0} actions · cursor{" "}
           {state?.cursor.x ?? 0},{state?.cursor.y ?? 0}
@@ -167,7 +168,7 @@ export function ComputerPanel({
           Close the desktop when finished; it cannot resume with private content visible.
         </p>
       ) : null}
-      <p className="text-[11px] text-slate-400">
+      <p className="text-xs text-slate-400">
         {state?.remainingActions ?? "—"} actions remaining · target {state?.target ?? "none"}
       </p>
       {(state?.apps?.length ?? 0) > 1 ? (
@@ -192,7 +193,7 @@ export function ComputerPanel({
         </div>
       ) : null}
       {state?.windows.length ? (
-        <ul className="text-[11px] text-slate-400">
+        <ul className="text-xs text-slate-400">
           {state.windows.map((window) => (
             <li key={window.id}>
               {window.id} · {window.title}
@@ -207,7 +208,7 @@ export function ComputerPanel({
           ))}
         </ul>
       ) : null}
-      <div className="flex flex-wrap items-end gap-2 text-[11px]">
+      <div className="flex flex-wrap items-end gap-2 text-xs">
         <label>
           x
           <input
@@ -266,7 +267,7 @@ export function ComputerPanel({
         </button>
       </div>
       {artifacts.length ? (
-        <div className="space-y-2 text-[11px]">
+        <div className="space-y-2 text-xs">
           <p>Action screenshots · retained until their expiry date</p>
           <div className="flex flex-wrap gap-2">
             {artifacts.map((file) => (
@@ -307,17 +308,9 @@ export function ComputerPanel({
           className="w-full rounded border border-white/10"
         />
       ) : null}
-      {state?.error ? (
-        <p role="alert" className="text-[11px] text-rose-300">
-          {state.error}
-        </p>
-      ) : null}
-      {error ? (
-        <p role="alert" className="text-[11px] text-rose-300">
-          {error}
-        </p>
-      ) : null}
-      <p className="text-[10px] text-slate-500">
+      {state?.error ? <ErrorNotice compact error={state.error} /> : null}
+      {error ? <ErrorNotice compact error={error} /> : null}
+      <p className="text-[11px] text-slate-500">
         Manual controls are audited. The agent must obtain a separate approval for every automated
         click, drag, scroll, key and text input. Manual text and keys start private takeover.
         Clipboard, file transfer and external network access are disabled. Screenshots and window

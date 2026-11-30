@@ -18,6 +18,8 @@ export interface LiveRun {
   tools: LiveToolCall[];
   lastSeq: number;
   phase: "thinking" | "responding" | "tools";
+  /** Why the run failed, as reported by the service. */
+  error?: string;
   blocks: Array<
     { type: "text" | "thinking"; id: string; text: string } | { type: "tool"; id: string }
   >;
@@ -117,7 +119,7 @@ export function applyRunEvent(live: LiveRun, event: RunEvent): LiveRun {
     case "run.completed":
       return { ...next, status: "completed" };
     case "run.failed":
-      return { ...next, status: "failed" };
+      return { ...next, status: "failed", error: event.error };
     case "run.cancelled":
       return { ...next, status: "cancelled" };
     default:

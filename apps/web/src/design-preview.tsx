@@ -7,6 +7,7 @@ import { Sidebar } from "./components/Sidebar";
 import { OverflowMenu } from "./components/OverflowMenu";
 import { ThemePicker } from "./components/ThemePicker";
 import { Logo } from "./components/Logo";
+import { Icon } from "./components/Icon";
 import { ApiClient } from "./lib/api";
 import { applyTheme, readTheme } from "./lib/theme";
 import "./index.css";
@@ -123,23 +124,38 @@ client.listRuns = async (channelId) => ({
   runs: channelId === "research" ? [run] : [],
   nextBefore: null,
 });
-client.runDetails = async () => ({
-  run,
+const failedRun: Run = {
+  ...run,
+  id: "preview-failed-run",
+  userMessageId: "third",
+  status: "failed",
+  error:
+    'OpenRouter request failed (401): {"error":{"message":"No auth credentials found","code":401}}',
+  usage: null,
+};
+client.runnerSetup = (async () => ({
+  installations: [],
+})) as unknown as typeof client.runnerSetup;
+client.runDetails = async (runId) => ({
+  run: runId === failedRun.id ? failedRun : run,
   approvals: [],
   events: [],
-  tools: [
-    {
-      id: "preview-tool",
-      runId: run.id,
-      providerCallId: "call",
-      name: "terminal",
-      input: { command: "ls", args: ["./research"] },
-      output: "research-notes.md\nproduct-brief.md",
-      status: "completed",
-      createdAt: timestamp,
-      endedAt: timestamp,
-    },
-  ],
+  tools:
+    runId === failedRun.id
+      ? []
+      : [
+          {
+            id: "preview-tool",
+            runId: run.id,
+            providerCallId: "call",
+            name: "terminal",
+            input: { command: "ls", args: ["./research"] },
+            output: "research-notes.md\nproduct-brief.md",
+            status: "completed",
+            createdAt: timestamp,
+            endedAt: timestamp,
+          },
+        ],
 });
 
 const initialMessages: Message[] = [
@@ -164,6 +180,26 @@ const initialMessages: Message[] = [
     createdAt: timestamp,
     attachments: [],
   },
+  {
+    id: "third",
+    channelId: "research",
+    role: "user",
+    content: "Draft a short summary I can share with the team.",
+    status: "complete",
+    runId: failedRun.id,
+    createdAt: timestamp,
+    attachments: [],
+  },
+  {
+    id: "fourth",
+    channelId: "research",
+    role: "assistant",
+    content: "",
+    status: "failed",
+    runId: failedRun.id,
+    createdAt: timestamp,
+    attachments: [],
+  },
 ];
 
 function DesignPreview() {
@@ -177,29 +213,30 @@ function DesignPreview() {
     <div className="preview-shell">
       <div className="preview-caption">
         <span>Implemented workspace · Interactive sample data</span>
-        <span>Orbit structure + Beacon spacing</span>
+        <span>Orbit and Beacon themes · Switch in the workspace menu</span>
       </div>
       <div className="app-shell preview-app flex flex-col overflow-hidden bg-slate-950 text-slate-100">
-        <header className="app-header flex shrink-0 flex-wrap items-center gap-3 border-b border-white/10 bg-slate-900 px-4 py-3">
+        <header className="app-header flex shrink-0 flex-wrap items-center border-b">
           <button
             className="sidebar-toggle"
             aria-label="Toggle conversations"
             aria-expanded={sidebarOpen}
             onClick={() => setSidebarOpen(!sidebarOpen)}
           >
-            ☰
+            <Icon name="sidebar" />
           </button>
-          <div className="flex items-center gap-2.5">
-            <Logo />
-            <strong className="text-sm">Vektor</strong>
+          <div className="app-brand">
+            <Logo className="h-7 w-7" />
+            <span>Vektor</span>
           </div>
-          <span className="text-xs text-slate-400">Personal workspace</span>
-          <div className="ml-auto flex items-center gap-3">
+          <div className="ml-auto flex items-center gap-2">
+            <span className="connection-pill" data-online="true">
+              Local preview
+            </span>
             <OverflowMenu label="Workspace actions">
               <div className="menu-label">Appearance</div>
               <ThemePicker />
             </OverflowMenu>
-            <span className="text-xs text-emerald-300">● Local preview</span>
           </div>
         </header>
         <div className="workspace-body flex min-h-0 flex-1" data-sidebar-open={sidebarOpen}>

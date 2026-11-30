@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { UsageReport, UsageSummary } from "@vektor/shared";
 import type { ApiClient } from "../lib/api";
+import { ErrorNotice } from "./Notice";
 
 function cost(usage: UsageSummary) {
   return usage.knownCostUsd === null
@@ -159,11 +160,7 @@ export function UsageView({ client }: { client: ApiClient }) {
           {busy ? "Loading…" : "Load usage report"}
         </button>
       </form>
-      {error ? (
-        <p role="alert" className="mt-3 text-xs text-rose-300">
-          {error}
-        </p>
-      ) : null}
+      {error ? <ErrorNotice className="mt-3" error={error} /> : null}
       {report ? (
         <div className="mt-4 text-xs text-slate-400">
           <p>
@@ -181,7 +178,7 @@ export function UsageView({ client }: { client: ApiClient }) {
           </p>
           <Groups title="By profile" rows={report.byProfile} />
           <Groups title="By scheduled job" rows={report.byJob} />
-          <p className="mt-4 text-[10px] text-slate-500">
+          <p className="mt-4 text-[11px] text-slate-500">
             Date range uses run start times in UTC. Retries count as separate runs and retain job
             attribution. Historical runs have unknown provider attribution; this report is not an
             invoice.

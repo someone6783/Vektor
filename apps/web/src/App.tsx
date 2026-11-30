@@ -20,6 +20,7 @@ import { Sidebar } from "./components/Sidebar";
 import { RuntimeControls } from "./components/RuntimeControls";
 import { UpdateIndicator } from "./components/UpdateIndicator";
 import { Icon } from "./components/Icon";
+import { ErrorNotice } from "./components/Notice";
 import { Logo } from "./components/Logo";
 import { ThemePicker } from "./components/ThemePicker";
 import { AuditView } from "./components/AuditView";
@@ -42,6 +43,13 @@ function readStoredToken(): string {
   } catch {
     return isTauri() ? "" : (import.meta.env.VITE_ACCESS_TOKEN ?? "");
   }
+}
+
+/** Keeps the original text; notices turn it into a readable message with details on demand. */
+function rawError(error: unknown): string {
+  if (error instanceof Error) return error.message || "Something went wrong.";
+  if (typeof error === "string" && error.trim()) return error;
+  return "Something went wrong.";
 }
 
 function readStoredChannel(): string | null {
@@ -78,79 +86,78 @@ function TokenGate({
   onConnection?: () => void;
 }) {
   return (
-    <div className="grid min-h-screen place-items-center bg-slate-950 px-6 text-slate-100">
-      <div className="w-full max-w-md">
-        <div className="mb-6 flex justify-end">
+    <main className="auth-screen text-slate-100">
+      <div className="w-full max-w-[420px]">
+        <div className="mb-4 flex justify-end">
           <ThemePicker />
         </div>
-        <div className="flex items-center gap-3">
-          <Logo className="h-10 w-10" />
-          <div>
-            <div className="text-sm font-semibold tracking-wide">Vektor</div>
-            <div className="text-xs text-slate-500">Connect to your local workspace</div>
-          </div>
-        </div>
-
-        <p className="mt-6 text-sm leading-6 text-slate-400">
-          {onConnection
-            ? "Choose your local service or Docker connection to sign in automatically."
-            : "Open this workspace with the Vektor Docker installer to sign in automatically. Use its Open option for a new sign-in link."}
-        </p>
-        {onConnection ? (
-          <button
-            type="button"
-            onClick={onConnection}
-            className="mt-4 w-full rounded-lg bg-accent-400 px-4 py-3 text-sm font-semibold text-slate-950"
-          >
-            Set up connection
-          </button>
-        ) : null}
-        {error ? (
-          <p role="alert" className="mt-4 text-sm text-rose-200">
-            {error}
+        <div className="auth-card">
+          <Logo className="h-11 w-11" />
+          <h1 className="mt-5">Sign in to Vektor</h1>
+          <p className="mt-2 text-sm leading-6 text-slate-400">
+            {onConnection
+              ? "Choose your local service or Docker connection to sign in automatically."
+              : "Open this workspace from the Vektor Docker installer to sign in automatically. Use its Open option for a new sign-in link."}
           </p>
-        ) : null}
-        <details className="mt-6 text-xs text-slate-500">
-          <summary className="cursor-pointer">Advanced: access token</summary>
-          <form
-            className="mt-3 rounded-2xl border border-white/10 bg-white/[0.03] p-5"
-            onSubmit={(event) => {
-              event.preventDefault();
-              onSubmit();
-            }}
-          >
-            <label className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">
-              Access token
-            </label>
-            <input
-              autoFocus
-              type="password"
-              value={draft}
-              onChange={(event) => onChange(event.target.value)}
-              placeholder="Advanced: enter an access token"
-              autoComplete="off"
-              className="mt-2 w-full rounded-lg border border-white/10 bg-slate-950 px-3 py-2 font-mono text-xs text-slate-100 outline-none focus:border-accent-400/50"
-            />
+          {error ? <ErrorNotice error={error} className="mt-5" /> : null}
+          {onConnection ? (
             <button
-              type="submit"
-              disabled={draft.trim().length === 0}
-              className="mt-4 w-full rounded-lg bg-accent-400 px-4 py-2 text-sm font-semibold text-slate-950 disabled:opacity-40"
+              type="button"
+              onClick={onConnection}
+              className="mt-5 h-11 w-full rounded-xl bg-accent-400 px-4 text-sm font-semibold text-slate-950"
             >
-              Unlock workspace
+              Set up connection
             </button>
-            <p className="mt-3 text-[10px] leading-4 text-slate-600">
-              For automatic sign-in, open the workspace from the Vektor installer. Token entry is
-              available for existing installations.
-            </p>
-            {onConnection ? (
-              <button type="button" onClick={onConnection} className="mt-4 text-xs text-accent-300">
-                Backend connection
+          ) : null}
+          <details className="mt-6 border-t border-white/10 pt-4 text-sm text-slate-400">
+            <summary className="cursor-pointer select-none hover:text-slate-200">
+              Use an access token instead
+            </summary>
+            <form
+              className="mt-4"
+              onSubmit={(event) => {
+                event.preventDefault();
+                onSubmit();
+              }}
+            >
+              <label htmlFor="access-token" className="text-xs font-medium text-slate-300">
+                Access token
+              </label>
+              <input
+                id="access-token"
+                autoFocus
+                type="password"
+                value={draft}
+                onChange={(event) => onChange(event.target.value)}
+                placeholder="Paste your access token"
+                autoComplete="off"
+                className="mt-2 w-full rounded-lg border border-white/10 bg-slate-950 px-3 py-2 font-mono text-sm text-slate-100"
+              />
+              <button
+                type="submit"
+                disabled={draft.trim().length === 0}
+                className="mt-3 h-10 w-full rounded-lg bg-accent-400 px-4 text-sm font-semibold text-slate-950 disabled:opacity-40"
+              >
+                Unlock workspace
               </button>
-            ) : null}
-          </form>
-        </details>
+              <p className="mt-3 text-xs leading-5 text-slate-500">
+                For automatic sign-in, open the workspace from the Vektor installer. Token entry is
+                available for existing installations.
+              </p>
+              {onConnection ? (
+                <button
+                  type="button"
+                  onClick={onConnection}
+                  className="mt-2 px-0 text-xs font-medium text-accent-300 hover:underline"
+                >
+                  Backend connection
+                </button>
+              ) : null}
+            </form>
+          </details>
+        </div>
       </div>
-    </div>
+    </main>
   );
 }
 
@@ -194,7 +201,7 @@ export default function App({ onConnection }: { onConnection?: () => void } = {}
         if (active && connected) setToken("@session");
       })
       .catch((error: unknown) => {
-        if (active) setAuthError(String(error));
+        if (active) setAuthError(rawError(error));
       })
       .finally(() => {
         sessionAttempted.current = true;
@@ -213,7 +220,7 @@ export default function App({ onConnection }: { onConnection?: () => void } = {}
       baseUrl: backendUrl(),
       token,
       notifications: localStorage.getItem("vektor.desktop.notifications") === "true",
-    }).catch((error: unknown) => setError(String(error)));
+    }).catch((error: unknown) => setError(rawError(error)));
     return () => {
       void invoke("clear_connection");
     };
@@ -335,7 +342,7 @@ export default function App({ onConnection }: { onConnection?: () => void } = {}
       return;
     }
 
-    setError(nextError instanceof Error ? nextError.message : "Something went wrong.");
+    setError(rawError(nextError));
   }, []);
 
   const stopStream = useCallback(() => {
@@ -445,7 +452,9 @@ export default function App({ onConnection }: { onConnection?: () => void } = {}
           attempt += 1;
           if (attempt > 5) {
             setLive((value) => (value && value.runId === runId ? null : value));
-            setError("The live stream disconnected. Reload the channel to catch up.");
+            setError(
+              "Lost the live connection to this reply. Reopen the conversation to catch up on what you missed.",
+            );
             return;
           }
 
@@ -889,11 +898,11 @@ export default function App({ onConnection }: { onConnection?: () => void } = {}
 
   if (connectingSession)
     return (
-      <main
-        role="status"
-        className="grid min-h-screen place-items-center bg-slate-950 text-slate-300"
-      >
-        Signing in…
+      <main role="status" className="auth-screen text-slate-300">
+        <span className="flex items-center gap-3 text-sm">
+          <span className="spinner" aria-hidden="true" />
+          Signing in…
+        </span>
       </main>
     );
   if (!token || !client) {
@@ -922,7 +931,7 @@ export default function App({ onConnection }: { onConnection?: () => void } = {}
 
   return (
     <div className="app-shell flex h-dvh flex-col overflow-hidden bg-slate-950 text-slate-100">
-      <header className="app-header flex shrink-0 flex-wrap items-center gap-3 border-b border-white/10 bg-slate-900 px-4 py-3">
+      <header className="app-header flex shrink-0 flex-wrap items-center border-b">
         {view === "chat" ? (
           <button
             type="button"
@@ -932,37 +941,25 @@ export default function App({ onConnection }: { onConnection?: () => void } = {}
             aria-controls="workspace-sidebar"
             onClick={() => setSidebarOpen((open) => !open)}
           >
-            <svg
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              aria-hidden="true"
-            >
-              <path d="M4 6h16M4 12h16M4 18h16" />
-            </svg>
+            <Icon name="sidebar" />
           </button>
         ) : null}
-        <div className="flex items-center gap-2.5">
-          <Logo />
-          <span className="text-sm font-semibold tracking-wide">Vektor</span>
+        <div className="app-brand">
+          <Logo className="h-7 w-7" />
+          <span>Vektor</span>
         </div>
 
-        <div className="ml-auto flex items-center gap-3">
+        <div className="ml-auto flex items-center">
           <span
-            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] ${
+            className="connection-pill"
+            data-online={online}
+            title={
               online
-                ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-300"
-                : "border-rose-400/30 bg-rose-400/10 text-rose-300"
-            }`}
-            title={online ? "API reachable" : "API unreachable"}
+                ? "Connected to the Vektor service"
+                : "Can't reach the Vektor service. Check that it is running."
+            }
           >
-            <span
-              className={`h-1.5 w-1.5 rounded-full ${online ? "bg-emerald-400" : "bg-rose-400"}`}
-            />
-            {online ? "Local" : "Offline"}
+            {online ? "Connected" : "Offline"}
           </span>
 
           <UpdateIndicator client={client} />
@@ -988,8 +985,8 @@ export default function App({ onConnection }: { onConnection?: () => void } = {}
             <div className="menu-divider" />
             <ThemePicker />
             {onConnection ? (
-              <button type="button" onClick={onConnection} className="text-xs text-slate-400">
-                <Icon name="connection" /> Backend
+              <button type="button" onClick={onConnection}>
+                <Icon name="connection" /> Backend connection
               </button>
             ) : null}
             {view === "chat" && profiles.length > 0 ? (
@@ -1030,7 +1027,6 @@ export default function App({ onConnection }: { onConnection?: () => void } = {}
                 setToken("");
                 setTokenDraft("");
               }}
-              className="rounded-md px-2 py-1 text-[10px] text-slate-500 hover:text-slate-200"
             >
               <Icon name="lock" /> Lock workspace
             </button>
@@ -1039,11 +1035,11 @@ export default function App({ onConnection }: { onConnection?: () => void } = {}
       </header>
 
       {booting ? (
-        <div className="flex flex-1 items-center justify-center">
-          <div className="flex items-center gap-3 text-sm text-slate-500">
-            <span className="h-2 w-2 animate-pulse rounded-full bg-accent-400" />
+        <div className="loading-screen" role="status">
+          <span className="flex items-center gap-3">
+            <span className="spinner" aria-hidden="true" />
             Loading workspace…
-          </div>
+          </span>
         </div>
       ) : (
         <div className="workspace-body flex min-h-0 flex-1" data-sidebar-open={sidebarOpen}>
@@ -1086,6 +1082,7 @@ export default function App({ onConnection }: { onConnection?: () => void } = {}
             loadingMore={loadingMore}
             hasMore={nextBefore !== null}
             error={error}
+            onDismissError={() => setError(null)}
             queuedMessages={
               <MessageQueue
                 queue={messageQueue}
@@ -1139,7 +1136,13 @@ export default function App({ onConnection }: { onConnection?: () => void } = {}
               onError={setError}
             />
           ) : (
-            <p>Settings unavailable.</p>
+            <div className="p-6">
+              <ErrorNotice
+                error={error}
+                fallback="Settings couldn't be loaded. Check that the Vektor service is running, then reopen Settings."
+                title="Settings unavailable"
+              />
+            </div>
           )}
         </Modal>
       ) : null}

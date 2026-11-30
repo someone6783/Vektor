@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { Icon } from "./Icon";
 import type { RuntimeState } from "@vektor/shared";
 import type { ApiClient } from "../lib/api";
+import { ErrorNotice } from "./Notice";
 
 export function RuntimeControls({
   client,
@@ -93,7 +94,7 @@ export function RuntimeControls({
         }
         disabled={working || state?.emergencyStopped}
         onClick={() => void action(() => client.emergencyStop())}
-        className={`flex h-7 items-center gap-1.5 rounded-md px-2 text-[10px] transition focus-visible:outline focus-visible:outline-rose-300 disabled:opacity-50 ${state?.emergencyStopped ? "bg-rose-400/10 text-rose-200" : "text-slate-500 hover:bg-rose-400/10 hover:text-rose-200"}`}
+        className={`flex h-7 items-center gap-1.5 rounded-md px-2 text-[11px] transition focus-visible:outline focus-visible:outline-rose-300 disabled:opacity-50 ${state?.emergencyStopped ? "bg-rose-400/10 text-rose-200" : "text-slate-500 hover:bg-rose-400/10 hover:text-rose-200"}`}
       >
         <Icon name="stop" />
         <span className="hidden xl:inline">
@@ -126,7 +127,7 @@ export function RuntimeControls({
             <circle cx="13" cy="8" r="1" />
           </svg>
           {state?.approvals.length ? (
-            <span className="absolute -right-1 -top-1 rounded bg-amber-300 px-1 text-[10px] text-slate-950">
+            <span className="absolute -right-1 -top-1 rounded bg-amber-300 px-1 text-[11px] text-slate-950">
               {state.approvals.length}
             </span>
           ) : null}
@@ -147,11 +148,7 @@ export function RuntimeControls({
             </div>
           ) : null}
           <h2 className="mb-3 font-medium text-slate-100">Runtime</h2>
-          {error ? (
-            <p role="alert" className="mb-2 text-rose-300">
-              {error}
-            </p>
-          ) : null}
+          {error ? <ErrorNotice compact className="mb-2" error={error} /> : null}
           <div className="flex flex-wrap items-center gap-3">
             {state?.emergencyStopped ? (
               <span className="text-rose-300">Emergency stop active · New runs blocked</span>
@@ -183,7 +180,7 @@ export function RuntimeControls({
               <ul>
                 {state.activeRuns.map((run) => (
                   <li key={run.id} className="mt-2 flex items-center gap-3">
-                    <span className="truncate font-mono text-[10px]">
+                    <span className="truncate font-mono text-[11px]">
                       {run.id} · {run.model} · {run.terminalMode}
                     </span>
                     <button
@@ -214,10 +211,10 @@ export function RuntimeControls({
                 with the backend account's permissions. It can read or modify files outside the
                 workspace. Approval applies only to this command.
               </p>
-              <pre className="my-2 max-h-32 overflow-auto whitespace-pre-wrap break-all text-[11px]">
+              <pre className="my-2 max-h-32 overflow-auto whitespace-pre-wrap break-all text-xs">
                 {approval.command}
               </pre>
-              <p className="mb-2 font-mono text-[10px] text-slate-500">Run {approval.runId}</p>
+              <p className="mb-2 font-mono text-[11px] text-slate-500">Run {approval.runId}</p>
               <div className="flex gap-3">
                 <button
                   type="button"

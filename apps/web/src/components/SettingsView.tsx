@@ -1,6 +1,8 @@
 import { ModelPicker } from "./ModelPicker";
 import { RunnerSetup } from "./RunnerSetup";
-import { useState } from "react";
+import { VoiceSettings } from "./VoiceSettings";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ErrorNotice, Notice } from "./Notice";
 import { setChunkedStreaming, useChunkedStreaming } from "../lib/streamingPreference";
 import { AboutView } from "./AboutView";
 import { BrowserProfileCard } from "./BrowserProfileCard";
@@ -197,7 +199,7 @@ function ProfileEditor({
     <div className="rounded-xl border border-white/10 bg-slate-950/40 p-4">
       <div className="flex flex-wrap items-start gap-3">
         <div className="min-w-0 flex-1">
-          <label className="text-[10px] uppercase tracking-wide text-slate-500">Name</label>
+          <label className="field-label">Name</label>
           <input
             value={name}
             onChange={(event) => setName(event.target.value)}
@@ -205,7 +207,7 @@ function ProfileEditor({
           />
         </div>
         <div>
-          <label className="text-[10px] uppercase tracking-wide text-slate-500">Color</label>
+          <label className="field-label">Color</label>
           <div className="mt-2 flex gap-1.5">
             {colors.map((value) => (
               <button
@@ -256,14 +258,13 @@ function ProfileEditor({
           ) : null}
         </select>
         <span className="mt-1 block">
-          Codex uses separate authentication. Unavailable runners reject new runs; select Native to
-          use OpenRouter.
+          Choose OpenRouter for regular chat or a connected coding harness for workspace tasks.
         </span>
       </label>
 
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
         <div>
-          <label className="text-[10px] uppercase tracking-wide text-slate-500">Model</label>
+          <label className="field-label">Model</label>
           {runner !== "native" ? (
             <ModelPicker
               key={runner}
@@ -298,9 +299,7 @@ function ProfileEditor({
           )}
         </div>
         <div>
-          <label className="text-[10px] uppercase tracking-wide text-slate-500">
-            Terminal mode
-          </label>
+          <label className="field-label">Terminal mode</label>
           <select
             value={terminalMode}
             onChange={(event) => {
@@ -320,7 +319,7 @@ function ProfileEditor({
           </select>
         </div>
         <div>
-          <label className="text-[10px] uppercase tracking-wide text-slate-500">Temperature</label>
+          <label className="field-label">Temperature</label>
           <input
             type="number"
             min={0}
@@ -332,9 +331,7 @@ function ProfileEditor({
           />
         </div>
         <div>
-          <label className="text-[10px] uppercase tracking-wide text-slate-500">
-            Max output tokens
-          </label>
+          <label className="field-label">Max output tokens</label>
           <input
             type="number"
             min={1}
@@ -347,7 +344,7 @@ function ProfileEditor({
       </div>
 
       <div className="mt-3">
-        <label className="text-[10px] uppercase tracking-wide text-slate-500">System prompt</label>
+        <label className="field-label">System prompt</label>
         <textarea
           value={systemPrompt}
           onChange={(event) => setSystemPrompt(event.target.value)}
@@ -663,7 +660,7 @@ function ProfileEditor({
       </div>
 
       <div className="mt-3 flex items-center gap-2">
-        <p className="text-[11px] leading-5 text-slate-400">
+        <p className="text-xs leading-5 text-slate-400">
           {terminalMode === "no-terminal"
             ? "Command execution is disabled, including unsolicited tool requests."
             : terminalMode === "basic"
@@ -711,7 +708,7 @@ function ProfileEditor({
         >
           Archive
         </button>
-        <p className="ml-auto text-[10px] text-slate-600">
+        <p className="ml-auto text-xs text-slate-500">
           Changes apply to new runs; revoked terminal permissions stop further tool execution.
         </p>
       </div>
@@ -734,8 +731,37 @@ export function SettingsView({
   const [newName, setNewName] = useState("");
   const [newModel, setNewModel] = useState(settings.defaultModel);
   const [busy, setBusy] = useState(false);
-  const [testResult, setTestResult] = useState<string | null>(null);
+  const [testResult, setTestResult] = useState<{
+    tone: "success" | "error" | "info";
+    text: string;
+  } | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  const [activeSection, setActiveSection] = useState<string>(settingsSections[0].id);
+  const layout = useRef<HTMLDivElement>(null);
+
+  // Highlight the section being read as the settings page scrolls.
+  useEffect(() => {
+    let scroller: HTMLElement | null = layout.current?.parentElement ?? null;
+    while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY)) {
+      scroller = scroller.parentElement;
+    }
+    if (!scroller) return;
+    const container = scroller;
+    const update = () => {
+      const top = container.getBoundingClientRect().top + 96;
+      let current: string = settingsSections[0].id;
+      for (const section of settingsSections) {
+        const element = document.getElementById(`settings-${section.id}`);
+        if (element && element.getBoundingClientRect().top <= top) current = section.id;
+      }
+      if (container.scrollTop + container.clientHeight >= container.scrollHeight - 4) {
+        current = settingsSections.at(-1)?.id ?? current;
+      }
+      setActiveSection(current);
+    };
+    container.addEventListener("scroll", update, { passive: true });
+    return () => container.removeEventListener("scroll", update);
+  }, []);
 
   const fail = (message: string) => {
     setFormError(message);
@@ -754,7 +780,7 @@ export function SettingsView({
       const next = await client.updateSettings({ openRouterKey: key });
       onSettingsChange(next);
       setKeyDraft("");
-      setTestResult("Key saved. Test the connection to refresh models.");
+      setTestResult({ tone: "info", text: "Key saved. Test the connection to refresh models." });
     } catch (error) {
       fail(error instanceof Error ? error.message : "Could not save the key.");
     } finally {
@@ -768,7 +794,7 @@ export function SettingsView({
     try {
       const next = await client.updateSettings({ openRouterKey: null });
       onSettingsChange(next);
-      setTestResult("Stored key cleared.");
+      setTestResult({ tone: "info", text: "Stored key cleared." });
     } catch (error) {
       fail(error instanceof Error ? error.message : "Could not clear the key.");
     } finally {
@@ -797,9 +823,15 @@ export function SettingsView({
       const result = await client.testProvider();
       const next = await client.getSettings();
       onSettingsChange(next);
-      setTestResult(`Connected. ${result.models.length} models available.`);
+      setTestResult({
+        tone: "success",
+        text: `Connected. ${result.models.length} models available.`,
+      });
     } catch (error) {
-      setTestResult(error instanceof Error ? error.message : "Connection test failed.");
+      setTestResult({
+        tone: "error",
+        text: error instanceof Error ? error.message : "Connection test failed.",
+      });
     } finally {
       setBusy(false);
     }
@@ -826,197 +858,272 @@ export function SettingsView({
   };
 
   return (
-    <div className="settings-page management-page min-h-0 flex-1 overflow-y-auto px-6 py-6">
-      <div className="mx-auto max-w-3xl space-y-6">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-accent-400">
-            Settings
-          </p>
-          <h1 className="mt-2 text-2xl font-semibold">Providers, models, and profiles</h1>
-        </div>
-
-        <section className="rounded-2xl border border-white/10 bg-white/[0.02] p-5">
-          <h2 className="text-sm font-medium text-slate-200">Preferences</h2>
-          <label className="mt-3 flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={chunkedStreaming}
-              onChange={(event) => setChunkedStreaming(event.target.checked)}
+    <div className="settings-page management-page min-h-0 flex-1 px-6 py-6">
+      <div className="settings-layout" ref={layout}>
+        <nav className="settings-nav" aria-label="Settings sections">
+          {settingsSections.map((section) => (
+            <button
+              key={section.id}
+              type="button"
+              className="settings-nav-item"
+              aria-current={activeSection === section.id ? "true" : undefined}
+              onClick={() => {
+                setActiveSection(section.id);
+                document
+                  .getElementById(`settings-${section.id}`)
+                  ?.scrollIntoView({ behavior: "smooth", block: "start" });
+              }}
+            >
+              {section.label}
+            </button>
+          ))}
+        </nav>
+        <div className="min-w-0 space-y-5">
+          {formError ? (
+            <ErrorNotice
+              title="That change wasn't saved"
+              error={formError}
+              onDismiss={() => setFormError(null)}
             />
-            Stream replies by paragraph
-          </label>
-          <p className="mt-1 text-xs text-slate-500">
-            Show complete paragraphs instead of word by word. Tool calls and the end of a turn
-            reveal any remaining text. Saved on this device.
-          </p>
-        </section>
-
-        {formError ? (
-          <p className="rounded-lg border border-rose-400/20 bg-rose-400/5 px-3 py-2 text-xs text-rose-200">
-            {formError}
-          </p>
-        ) : null}
-
-        <section className="rounded-2xl border border-white/10 bg-white/[0.02] p-5">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <h2 className="text-sm font-medium text-slate-200">OpenRouter</h2>
-              <p className="mt-1 text-xs text-slate-500">
-                {settings.openRouterSource === "env"
-                  ? "Configured by VEKTOR_OPENROUTER_KEY. The environment key overrides stored settings."
-                  : settings.openRouterConfigured
-                    ? "A key is stored encrypted with /data/secrets.key."
-                    : "No key configured. Chat uses the deterministic stub provider."}
-              </p>
-            </div>
-            <span
-              className={`rounded-full border px-3 py-1 text-[11px] ${
-                settings.openRouterConfigured
-                  ? "border-accent-400/30 bg-accent-400/10 text-accent-300"
-                  : "border-amber-400/30 bg-amber-400/10 text-amber-200"
-              }`}
-            >
-              {settings.openRouterConfigured ? "Configured" : "Stub mode"}
-            </span>
-          </div>
-
-          <div className="mt-4 flex flex-wrap gap-2">
-            <input
-              type="password"
-              value={keyDraft}
-              onChange={(event) => setKeyDraft(event.target.value)}
-              placeholder="sk-or-v1-… (write-only)"
-              autoComplete="off"
-              className="min-w-0 flex-1 rounded-lg border border-white/10 bg-slate-950 px-3 py-2 font-mono text-xs text-slate-100 outline-none focus:border-accent-400/50"
-            />
-            <button
-              type="button"
-              onClick={() => void saveKey()}
-              disabled={busy || keyDraft.trim().length === 0}
-              className="rounded-lg bg-accent-400 px-3 py-2 text-xs font-semibold text-slate-950 disabled:opacity-40"
-            >
-              Save key
-            </button>
-            <button
-              type="button"
-              onClick={() => void test()}
-              disabled={busy}
-              className="rounded-lg border border-white/10 px-3 py-2 text-xs text-slate-200 hover:bg-white/5 disabled:opacity-40"
-            >
-              Test connection
-            </button>
-            <button
-              type="button"
-              onClick={() => void clearKey()}
-              disabled={busy || !settings.openRouterConfigured}
-              className="rounded-lg border border-white/10 px-3 py-2 text-xs text-slate-400 hover:text-rose-300 disabled:opacity-40"
-            >
-              Clear stored key
-            </button>
-          </div>
-
-          {testResult ? (
-            <p className="mt-3 rounded-lg border border-white/10 bg-slate-950/60 px-3 py-2 text-xs text-slate-300">
-              {testResult}
-            </p>
           ) : null}
 
-          <p className="mt-3 text-[10px] text-slate-600">
-            Keys are encrypted at rest and never returned by the API. A test fetches the OpenRouter
-            model list and caches it for the picker.
-          </p>
-        </section>
-
-        <section className="rounded-2xl border border-white/10 bg-white/[0.02] p-5">
-          <h2 className="text-sm font-medium text-slate-200">Default model</h2>
-          <p className="mt-1 text-xs text-slate-500">
-            Used for new profiles and the dev provider. Existing profiles keep their own model.
-          </p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <input
-              list="settings-models"
-              value={defaultModel}
-              onChange={(event) => setDefaultModel(event.target.value)}
-              className="min-w-0 flex-1 rounded-lg border border-white/10 bg-slate-950 px-3 py-2 font-mono text-xs text-slate-100 outline-none focus:border-accent-400/50"
-            />
-            <datalist id="settings-models">
-              {settings.models.map((model) => (
-                <option key={model.id} value={model.id}>
-                  {model.name}
-                </option>
-              ))}
-            </datalist>
-            <button
-              type="button"
-              onClick={() => void saveDefaultModel()}
-              disabled={busy || defaultModel.trim().length === 0}
-              className="rounded-lg border border-white/10 px-3 py-2 text-xs text-slate-200 hover:bg-white/5 disabled:opacity-40"
-            >
-              Save default
-            </button>
-          </div>
-        </section>
-
-        <section className="rounded-2xl border border-white/10 bg-white/[0.02] p-5">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <h2 className="text-sm font-medium text-slate-200">Profiles</h2>
+          <SettingsAnchor id="preferences">
+            <section className="rounded-2xl border border-white/10 bg-white/[0.02] p-5">
+              <h2 className="text-sm font-medium text-slate-200">Preferences</h2>
+              <label className="mt-3 flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={chunkedStreaming}
+                  onChange={(event) => setChunkedStreaming(event.target.checked)}
+                />
+                Stream replies by paragraph
+              </label>
               <p className="mt-1 text-xs text-slate-500">
-                Prompt, model, parameters, and terminal mode. The header switcher applies a profile
-                to the active channel.
+                Show complete paragraphs instead of word by word. Tool calls and the end of a turn
+                reveal any remaining text. Saved on this device.
               </p>
+            </section>
+          </SettingsAnchor>
+
+          <SettingsAnchor id="provider">
+            <section className="rounded-2xl border border-white/10 bg-white/[0.02] p-5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h2 className="text-sm font-medium text-slate-200">OpenRouter</h2>
+                  <p className="mt-1 text-xs text-slate-500">
+                    {settings.openRouterSource === "env"
+                      ? "Configured by VEKTOR_OPENROUTER_KEY. The environment key overrides stored settings."
+                      : settings.openRouterConfigured
+                        ? "A key is stored encrypted with /data/secrets.key."
+                        : "No key configured. Chat uses the deterministic stub provider."}
+                  </p>
+                </div>
+                <span
+                  className={`rounded-full border px-3 py-1 text-xs ${
+                    settings.openRouterConfigured
+                      ? "border-accent-400/30 bg-accent-400/10 text-accent-300"
+                      : "border-amber-400/30 bg-amber-400/10 text-amber-200"
+                  }`}
+                >
+                  {settings.openRouterConfigured ? "Configured" : "Stub mode"}
+                </span>
+              </div>
+
+              <div className="mt-4 flex flex-wrap gap-2">
+                <input
+                  type="password"
+                  value={keyDraft}
+                  onChange={(event) => setKeyDraft(event.target.value)}
+                  placeholder="sk-or-v1-… (write-only)"
+                  autoComplete="off"
+                  className="min-w-0 flex-1 rounded-lg border border-white/10 bg-slate-950 px-3 py-2 font-mono text-xs text-slate-100 outline-none focus:border-accent-400/50"
+                />
+                <button
+                  type="button"
+                  onClick={() => void saveKey()}
+                  disabled={busy || keyDraft.trim().length === 0}
+                  className="rounded-lg bg-accent-400 px-3 py-2 text-xs font-semibold text-slate-950 disabled:opacity-40"
+                >
+                  Save key
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void test()}
+                  disabled={busy}
+                  className="rounded-lg border border-white/10 px-3 py-2 text-xs text-slate-200 hover:bg-white/5 disabled:opacity-40"
+                >
+                  Test connection
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void clearKey()}
+                  disabled={busy || !settings.openRouterConfigured}
+                  className="rounded-lg border border-white/10 px-3 py-2 text-xs text-slate-400 hover:text-rose-300 disabled:opacity-40"
+                >
+                  Clear stored key
+                </button>
+              </div>
+
+              {testResult ? (
+                testResult.tone === "error" ? (
+                  <ErrorNotice
+                    className="mt-3"
+                    title="Connection test failed"
+                    error={testResult.text}
+                    onDismiss={() => setTestResult(null)}
+                  />
+                ) : (
+                  <Notice
+                    className="mt-3"
+                    tone={testResult.tone}
+                    onDismiss={() => setTestResult(null)}
+                  >
+                    {testResult.text}
+                  </Notice>
+                )
+              ) : null}
+
+              <p className="mt-3 text-xs text-slate-500">
+                Keys are encrypted at rest and never returned by the API. A test fetches the
+                OpenRouter model list and caches it for the picker.
+              </p>
+            </section>
+          </SettingsAnchor>
+
+          <SettingsAnchor id="models">
+            <section className="rounded-2xl border border-white/10 bg-white/[0.02] p-5">
+              <h2 className="text-sm font-medium text-slate-200">Default model</h2>
+              <p className="mt-1 text-xs text-slate-500">
+                Used for new profiles and the dev provider. Existing profiles keep their own model.
+              </p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <input
+                  list="settings-models"
+                  value={defaultModel}
+                  onChange={(event) => setDefaultModel(event.target.value)}
+                  className="min-w-0 flex-1 rounded-lg border border-white/10 bg-slate-950 px-3 py-2 font-mono text-xs text-slate-100 outline-none focus:border-accent-400/50"
+                />
+                <datalist id="settings-models">
+                  {settings.models.map((model) => (
+                    <option key={model.id} value={model.id}>
+                      {model.name}
+                    </option>
+                  ))}
+                </datalist>
+                <button
+                  type="button"
+                  onClick={() => void saveDefaultModel()}
+                  disabled={busy || defaultModel.trim().length === 0}
+                  className="rounded-lg border border-white/10 px-3 py-2 text-xs text-slate-200 hover:bg-white/5 disabled:opacity-40"
+                >
+                  Save default
+                </button>
+              </div>
+            </section>
+          </SettingsAnchor>
+
+          <SettingsAnchor id="profiles">
+            <section className="rounded-2xl border border-white/10 bg-white/[0.02] p-5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h2 className="text-sm font-medium text-slate-200">Profiles</h2>
+                  <p className="mt-1 text-xs text-slate-500">
+                    Prompt, model, parameters, and terminal mode. The header switcher applies a
+                    profile to the active channel.
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-4 space-y-3">
+                {profiles.map((profile) => (
+                  <ProfileEditor
+                    key={profile.id}
+                    client={client}
+                    profile={profile}
+                    models={settings.models}
+                    runners={runners}
+                    onSaved={onProfilesChange}
+                    onError={fail}
+                  />
+                ))}
+              </div>
+
+              <div className="mt-5 rounded-xl border border-dashed border-white/10 p-4">
+                <h3 className="text-xs font-medium text-slate-300">New profile</h3>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <input
+                    value={newName}
+                    onChange={(event) => setNewName(event.target.value)}
+                    placeholder="Name"
+                    className="min-w-0 flex-1 rounded-lg border border-white/10 bg-slate-950 px-2 py-1.5 text-xs text-slate-100 outline-none focus:border-accent-400/50"
+                  />
+                  <input
+                    value={newModel}
+                    onChange={(event) => setNewModel(event.target.value)}
+                    placeholder="Model"
+                    className="min-w-0 flex-1 rounded-lg border border-white/10 bg-slate-950 px-2 py-1.5 font-mono text-xs text-slate-100 outline-none focus:border-accent-400/50"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => void createProfile()}
+                    disabled={busy || !newName.trim() || !newModel.trim()}
+                    className="rounded-lg border border-white/10 px-3 py-1.5 text-xs text-slate-200 hover:bg-white/5 disabled:opacity-40"
+                  >
+                    Create
+                  </button>
+                </div>
+              </div>
+            </section>
+          </SettingsAnchor>
+
+          <SettingsAnchor id="usage">
+            <UsageView client={client} />
+          </SettingsAnchor>
+          <SettingsAnchor id="browser">
+            <BrowserProfileCard client={client} />
+          </SettingsAnchor>
+          <SettingsAnchor id="runners">
+            <RunnerSetup client={client} profiles={profiles} onInstallations={setRunners} />
+          </SettingsAnchor>
+          <SettingsAnchor id="voice">
+            <VoiceSettings client={client} />
+          </SettingsAnchor>
+          <SettingsAnchor id="mcp">
+            <McpSettings client={client} profiles={profiles} />
+          </SettingsAnchor>
+          <SettingsAnchor id="ssh">
+            <SshSettings client={client} />
+          </SettingsAnchor>
+          <SettingsAnchor id="about">
+            <AboutView client={client} />
+            <div className="mt-5">
+              <HealthCard />
             </div>
-          </div>
-
-          <div className="mt-4 space-y-3">
-            {profiles.map((profile) => (
-              <ProfileEditor
-                key={profile.id}
-                client={client}
-                profile={profile}
-                models={settings.models}
-                runners={runners}
-                onSaved={onProfilesChange}
-                onError={fail}
-              />
-            ))}
-          </div>
-
-          <div className="mt-5 rounded-xl border border-dashed border-white/10 p-4">
-            <h3 className="text-xs font-medium text-slate-300">New profile</h3>
-            <div className="mt-2 flex flex-wrap gap-2">
-              <input
-                value={newName}
-                onChange={(event) => setNewName(event.target.value)}
-                placeholder="Name"
-                className="min-w-0 flex-1 rounded-lg border border-white/10 bg-slate-950 px-2 py-1.5 text-xs text-slate-100 outline-none focus:border-accent-400/50"
-              />
-              <input
-                value={newModel}
-                onChange={(event) => setNewModel(event.target.value)}
-                placeholder="Model"
-                className="min-w-0 flex-1 rounded-lg border border-white/10 bg-slate-950 px-2 py-1.5 font-mono text-xs text-slate-100 outline-none focus:border-accent-400/50"
-              />
-              <button
-                type="button"
-                onClick={() => void createProfile()}
-                disabled={busy || !newName.trim() || !newModel.trim()}
-                className="rounded-lg border border-white/10 px-3 py-1.5 text-xs text-slate-200 hover:bg-white/5 disabled:opacity-40"
-              >
-                Create
-              </button>
-            </div>
-          </div>
-        </section>
-
-        <UsageView client={client} />
-        <BrowserProfileCard client={client} />
-        <RunnerSetup client={client} profiles={profiles} onInstallations={setRunners} />
-        <McpSettings client={client} profiles={profiles} />
-        <SshSettings client={client} />
-        <AboutView client={client} />
-        <HealthCard />
+          </SettingsAnchor>
+        </div>
       </div>
+    </div>
+  );
+}
+
+const settingsSections = [
+  { id: "preferences", label: "Preferences" },
+  { id: "provider", label: "Provider" },
+  { id: "models", label: "Default model" },
+  { id: "profiles", label: "Profiles" },
+  { id: "usage", label: "Usage" },
+  { id: "browser", label: "Browser" },
+  { id: "runners", label: "Agent runners" },
+  { id: "voice", label: "Voice" },
+  { id: "mcp", label: "MCP servers" },
+  { id: "ssh", label: "SSH" },
+  { id: "about", label: "About & health" },
+] as const;
+
+function SettingsAnchor({ id, children }: { id: string; children: ReactNode }) {
+  return (
+    <div id={`settings-${id}`} className="settings-anchor">
+      {children}
     </div>
   );
 }

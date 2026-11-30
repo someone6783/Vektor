@@ -6,6 +6,7 @@ import {
   type BrowserCapabilities,
 } from "@vektor/shared";
 import type { ApiClient } from "../lib/api";
+import { ErrorNotice } from "./Notice";
 
 export function BrowserPanel({
   client,
@@ -138,7 +139,7 @@ export function BrowserPanel({
       </p>
       {state?.display === "window" ? (
         <div className="space-y-2">
-          <p className="text-[10px] text-slate-500">
+          <p className="text-[11px] text-slate-500">
             The Chromium window opens on the backend machine’s desktop. Pause here before
             interacting with it; manual takeover keeps page content private until the session
             closes.
@@ -161,11 +162,7 @@ export function BrowserPanel({
           </button>
         </div>
       ) : null}
-      {state?.error ? (
-        <p role="alert" className="text-amber-200">
-          {state.error}
-        </p>
-      ) : null}
+      {state?.error ? <ErrorNotice compact tone="warning" error={state.error} /> : null}
       {state?.active ? (
         <>
           <p className="break-all text-slate-400">
@@ -189,7 +186,7 @@ export function BrowserPanel({
               {state.session === "default" ? "Disconnect session" : "Close and clear session"}
             </button>
           </div>
-          <p className="text-[10px] text-slate-500">
+          <p className="text-[11px] text-slate-500">
             {state.display === "window"
               ? "After pausing, interact directly with the Chromium window or use the controls below."
               : "Takeover uses the managed session’s element references."}{" "}
@@ -279,7 +276,7 @@ export function BrowserPanel({
               </button>
             </form>
           ) : null}
-          <pre className="max-h-52 overflow-auto whitespace-pre-wrap text-[10px] text-slate-400">
+          <pre className="max-h-52 overflow-auto whitespace-pre-wrap text-[11px] text-slate-400">
             {state.snapshot}
           </pre>
           {state.sensitive ? (
@@ -319,7 +316,7 @@ export function BrowserPanel({
           >
             Delete retained screenshots
           </button>
-          <p className="text-[10px] text-slate-500">
+          <p className="text-[11px] text-slate-500">
             Screenshots are untrusted page content. Form fields are masked. Retention is bounded;
             deleting artifacts does not erase backup copies.
           </p>
@@ -332,11 +329,7 @@ export function BrowserPanel({
           className="max-h-80 rounded border border-white/10"
         />
       ) : null}
-      {error ? (
-        <p role="alert" className="text-rose-300">
-          {error}
-        </p>
-      ) : null}
+      {error ? <ErrorNotice compact error={error} /> : null}
     </section>
   );
 }

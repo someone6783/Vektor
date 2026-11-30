@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { type SshAuthType, type SshConnection, type SshConnectionInput } from "@vektor/shared";
 import type { ApiClient } from "../lib/api";
+import { ErrorNotice } from "./Notice";
 
 const field = "rounded border border-white/15 bg-slate-950 p-2 text-sm";
 const button = "rounded border border-white/15 px-3 py-1.5 text-xs disabled:opacity-40";
@@ -49,11 +50,7 @@ export function SshSettings({ client }: { client: ApiClient }) {
         and key passphrases are encrypted at rest and never displayed again. A connection can then
         be selected as the execution target of a conversation's terminal.
       </p>
-      {error ? (
-        <p role="alert" className="text-sm text-rose-300">
-          {error}
-        </p>
-      ) : null}
+      {error ? <ErrorNotice error={error} /> : null}
       {connections === null ? (
         <button className={button} disabled={busy} onClick={() => void action(load)}>
           Reload SSH connections

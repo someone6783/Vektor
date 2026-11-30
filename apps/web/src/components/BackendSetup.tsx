@@ -8,6 +8,7 @@ import {
 import { backendUrl, normalizeBackend } from "../lib/transport";
 import { saveDesktopConnection, type DesktopConnection } from "../lib/desktop";
 import { Logo } from "./Logo";
+import { ErrorNotice } from "./Notice";
 
 export function BackendSetup({
   onConnected,
@@ -137,11 +138,7 @@ export function BackendSetup({
           />
           Notify when a run finishes
         </label>
-        {error ? (
-          <p role="alert" className="mt-4 rounded-lg bg-rose-400/10 p-3 text-sm text-rose-200">
-            {error}
-          </p>
-        ) : null}
+        {error ? <ErrorNotice className="mt-4" error={error} /> : null}
         <button
           type="button"
           disabled={busy}

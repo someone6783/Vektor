@@ -4,6 +4,7 @@ import type { ApiClient } from "../lib/api";
 import { InstallUpdates } from "./InstallUpdates";
 import { ReleaseLink } from "./ReleaseLink";
 import { Logo } from "./Logo";
+import { ErrorNotice, Notice } from "./Notice";
 
 const errors = {
   token_required: "A read-only GitHub token is required for this private repository.",
@@ -55,9 +56,9 @@ export function AboutView({ client }: { client: ApiClient }) {
         {info ? ` · Backend v${info.currentVersion}` : ""}
       </p>
       {info && info.currentVersion !== APP_VERSION ? (
-        <p className="mt-2 text-xs text-amber-200">
+        <Notice compact tone="warning" className="mt-2">
           App and backend versions differ. Upgrade both together.
-        </p>
+        </Notice>
       ) : null}
       {info ? (
         <div className="mt-4 space-y-3 text-xs text-slate-400">
@@ -140,11 +141,7 @@ export function AboutView({ client }: { client: ApiClient }) {
           ) : null}
         </div>
       ) : null}
-      {error ? (
-        <p role="alert" className="mt-3 text-xs text-amber-200">
-          {error}
-        </p>
-      ) : null}
+      {error ? <ErrorNotice tone="warning" className="mt-3" error={error} /> : null}
       {info ? (
         <InstallUpdates
           client={client}

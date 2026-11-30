@@ -10,6 +10,7 @@ import type {
   McpSetup,
 } from "@vektor/shared";
 import type { ApiClient } from "../lib/api";
+import { ErrorNotice, Notice } from "./Notice";
 
 function localTimezone(): string {
   return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
@@ -166,14 +167,12 @@ function JobEditor({
           </datalist>
         </label>
       </div>
-      <p className="mt-2 text-[11px] text-slate-500">
+      <p className="mt-2 text-xs text-slate-500">
         Five cron fields (minute, hour, day, month, weekday), or friendly input: hourly, daily at
         14:00, weekdays at 9am, weekly on monday at 9am, every 15 minutes.
       </p>
       {previewError ? (
-        <p role="alert" className="mt-2 text-xs text-rose-300">
-          {previewError}
-        </p>
+        <ErrorNotice className="mt-2" error={previewError} />
       ) : preview ? (
         <details open className="mt-3 rounded bg-slate-950 p-3 text-xs">
           <summary>
@@ -185,11 +184,11 @@ function JobEditor({
                 <time dateTime={date} title={date}>
                   {when(date, preview.timezone)}
                 </time>
-                <span className="ml-2 text-[10px] text-slate-500">{date}</span>
+                <span className="ml-2 text-[11px] text-slate-500">{date}</span>
               </li>
             ))}
           </ul>
-          <p className="mt-2 text-[10px] text-slate-500">{preview.explanation}</p>
+          <p className="mt-2 text-[11px] text-slate-500">{preview.explanation}</p>
         </details>
       ) : (
         <p className="mt-2 text-xs text-slate-500">Checking schedule…</p>
@@ -361,18 +360,14 @@ function JobEditor({
           </label>
         ) : null}
       </div>
-      <p className="mt-3 text-[11px] leading-5 text-slate-500">
+      <p className="mt-3 text-xs leading-5 text-slate-500">
         Uses the current profile and its terminal permissions. Attachments are excluded. Catch-up
         coalesces missed occurrences into one attempt; overlapping or busy-channel runs are skipped.
         Full-access commands wait for approval in the runtime bar and can time out. Full
         Unrestricted commands run without approvals. Pausing/deleting stops future firings; cancel
         an active run separately.
       </p>
-      {error ? (
-        <p role="alert" className="mt-3 text-xs text-rose-300">
-          {error}
-        </p>
-      ) : null}
+      {error ? <ErrorNotice className="mt-3" error={error} /> : null}
       <div className="mt-4 flex gap-3">
         <button
           disabled={
@@ -456,7 +451,7 @@ function JobHistory({
           Open delivery channel
         </button>
       </div>
-      {error ? <p role="alert">{error}</p> : null}
+      {error ? <ErrorNotice error={error} /> : null}
       {!executions.length ? (
         <p className="mt-2 text-xs text-slate-500">No executions yet.</p>
       ) : (
@@ -467,9 +462,11 @@ function JobHistory({
                 {execution.awaitingApproval ? "Waiting for approval" : execution.status} ·{" "}
                 {execution.source} · {when(execution.scheduledFor, job.timezone)}
               </p>
-              {execution.error ? <p className="mt-1 text-amber-200">{execution.error}</p> : null}
+              {execution.error ? (
+                <ErrorNotice compact tone="warning" className="mt-2" error={execution.error} />
+              ) : null}
               {execution.runId ? (
-                <p className="mt-1 font-mono text-[10px] text-slate-500">Run {execution.runId}</p>
+                <p className="mt-1 font-mono text-[11px] text-slate-500">Run {execution.runId}</p>
               ) : null}
               {execution.status === "running" && execution.runId ? (
                 <button
@@ -592,27 +589,23 @@ export function SchedulesView({
           </div>
         </header>
         {!state?.enabled && state ? (
-          <p className="mb-3 text-xs text-amber-200">
+          <Notice tone="warning" className="mb-3">
             The scheduler is disabled by backend configuration. Jobs can be edited but cannot
             execute.
-          </p>
+          </Notice>
         ) : null}
         {state?.emergencyStopped ? (
-          <p className="mb-3 text-xs text-rose-300">
+          <Notice tone="error" className="mb-3">
             Emergency stop is active. No scheduled or manual job can start.
-          </p>
+          </Notice>
         ) : null}
         {state?.paused ? (
-          <p className="mb-3 text-xs text-amber-200">
+          <Notice tone="info" className="mb-3">
             Scheduler paused. Due occurrences are skipped; resume schedules future work without
             replaying the paused interval.
-          </p>
+          </Notice>
         ) : null}
-        {error ? (
-          <p role="alert" className="mb-4 text-xs text-rose-300">
-            {error}
-          </p>
-        ) : null}
+        {error ? <ErrorNotice className="mb-4" error={error} /> : null}
         {editor ? (
           <JobEditor
             key={editor === "new" ? "new" : editor.id}
@@ -645,10 +638,10 @@ export function SchedulesView({
               >
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 className="font-semibold">{job.name}</h2>
-                  <span className="rounded bg-white/5 px-2 py-1 text-[10px] text-slate-400">
+                  <span className="rounded bg-white/5 px-2 py-1 text-[11px] text-slate-400">
                     {job.deletedAt ? "Deleted" : job.enabled ? "Enabled" : "Paused"}
                   </span>
-                  <span className="text-[10px] text-slate-500">
+                  <span className="text-[11px] text-slate-500">
                     {profiles.find((profile) => profile.id === job.profileId)?.name ??
                       "Archived profile"}{" "}
                     →{" "}

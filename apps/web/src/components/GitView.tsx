@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { GitStatus } from "@vektor/shared";
 import type { ApiClient } from "../lib/api";
+import { ErrorNotice } from "./Notice";
 
 const STORAGE_KEY = "vektor.git.project-path";
 
@@ -160,11 +161,7 @@ export function GitView({ client, onOpenFile }: GitViewProps) {
         </div>
       </form>
 
-      {error ? (
-        <p role="alert" className="context-section text-xs text-rose-300">
-          {error}
-        </p>
-      ) : null}
+      {error ? <ErrorNotice compact error={error} /> : null}
       {notice ? (
         <p role="status" className="context-section text-xs text-accent-300">
           {notice}
@@ -250,7 +247,7 @@ export function GitView({ client, onOpenFile }: GitViewProps) {
                     />
                     <span
                       aria-hidden="true"
-                      className="git-status-code rounded px-1 text-[10px] font-semibold"
+                      className="git-status-code rounded px-1 text-[11px] font-semibold"
                       title={codeLabel(file)}
                     >
                       {(file.index + file.worktree).trim() || ""}
@@ -268,7 +265,7 @@ export function GitView({ client, onOpenFile }: GitViewProps) {
               </ul>
             )}
             {status.files.length ? (
-              <div className="mt-2 flex items-center gap-2 text-[11px] text-slate-400">
+              <div className="mt-2 flex items-center gap-2 text-xs text-slate-400">
                 <button
                   type="button"
                   onClick={() => setSelected(status.files.map((file) => file.path))}
@@ -321,7 +318,7 @@ export function GitView({ client, onOpenFile }: GitViewProps) {
               Push to remote
             </button>
             {!status.upstream ? (
-              <p className="mt-1 text-[11px] leading-5 text-slate-500">
+              <p className="mt-1 text-xs leading-5 text-slate-500">
                 Pushing sets the first upstream for {status.branch ?? "this branch"} on origin.
               </p>
             ) : null}

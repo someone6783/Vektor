@@ -13,6 +13,7 @@ import type {
   RunnerId,
   RunnerInstallationView,
 } from "@vektor/shared";
+import { spokenText } from "@vektor/shared";
 import type { ApiClient } from "../lib/api";
 import { ContextComposer } from "./ContextComposer";
 import { WorkspaceTabs } from "./WorkspaceTabs";
@@ -20,8 +21,10 @@ import { MessageAttachments } from "./Attachments";
 import { RunTimeline } from "./RunTimeline";
 import { Icon } from "./Icon";
 import { Markdown } from "./Markdown";
-import { MessageActivity, RunContent } from "./MessageActivity";
+import { MessageActivity, RunContent, RunFailure } from "./MessageActivity";
 import type { LiveRun } from "../lib/live";
+import { CallMe } from "./CallMe";
+import { ErrorNotice, Notice } from "./Notice";
 
 interface ChatViewProps {
   queuedMessages?: ReactNode;
@@ -42,6 +45,7 @@ interface ChatViewProps {
   loadingMore: boolean;
   hasMore: boolean;
   error: string | null;
+  onDismissError?: () => void;
   onSend: (
     content: string,
     attachmentIds: string[],
@@ -55,63 +59,78 @@ interface ChatViewProps {
   onLoadMore: () => void;
 }
 
-const statusLabel: Record<string, string> = {
-  cancelled: "stopped",
-  failed: "failed",
-};
-
 function MessageRow({
   message,
   client,
   onRetry,
   retryDisabled,
+  onSpeak,
+  speaking,
 }: {
   message: Message;
   client: ApiClient;
   onRetry: (runId: string) => void;
   retryDisabled: boolean;
+  onSpeak?: () => void;
+  speaking: boolean;
 }) {
   const isUser = message.role === "user";
 
+  const failed = message.status === "failed";
   return (
     <div className={`flex ${isUser ? "justify-end" : "justify-start"}`}>
-      <div
-        className={`max-w-[85%] rounded-2xl px-4 py-3 ${
-          isUser ? "message-user" : "message-assistant text-slate-200"
-        }`}
-      >
+      <div className={isUser ? "message-user max-w-[80%]" : "message-assistant"}>
         {isUser ? (
-          <p className="whitespace-pre-wrap text-sm leading-6">{message.content}</p>
+          <p className="whitespace-pre-wrap">{message.content}</p>
         ) : (
           <>
             {message.runId ? (
-              <MessageActivity client={client} runId={message.runId} content={message.content} />
+              <MessageActivity
+                client={client}
+                runId={message.runId}
+                content={message.content}
+                failed={failed}
+              />
             ) : message.content ? (
               <Markdown>{message.content}</Markdown>
             ) : null}
-            {!message.content && !message.runId ? (
+            {!message.content && !message.runId && !failed ? (
               <p className="text-sm italic text-slate-500">No output.</p>
             ) : null}
-            {message.status !== "complete" ? (
-              <p className="mt-2 text-[10px] uppercase tracking-wide text-rose-300">
-                {statusLabel[message.status] ?? message.status}
+            {failed && !message.runId ? <RunFailure /> : null}
+            {message.status === "cancelled" ? (
+              <p className="message-status">
+                <Icon name="stop" /> Stopped before finishing
               </p>
+            ) : null}
+            {message.status !== "complete" &&
+            message.status !== "failed" &&
+            message.status !== "cancelled" ? (
+              <p className="message-status">{message.status}</p>
             ) : null}
           </>
         )}
         {message.attachments.length ? (
           <MessageAttachments files={message.attachments} client={client} />
         ) : null}
-        {message.role === "assistant" && message.runId ? (
-          <div className="mt-3 flex gap-2">
-            <button
-              type="button"
-              className="message-action"
-              disabled={retryDisabled}
-              onClick={() => onRetry(message.runId!)}
-            >
-              <Icon name="refresh" /> Regenerate
-            </button>
+        {!isUser && (message.runId || onSpeak) ? (
+          <div className="message-actions">
+            {message.runId ? (
+              <button
+                type="button"
+                className="message-action"
+                disabled={retryDisabled}
+                onClick={() => onRetry(message.runId!)}
+              >
+                <Icon name="refresh" /> {failed ? "Try again" : "Regenerate"}
+              </button>
+            ) : null}
+            {onSpeak ? (
+              <button type="button" className="message-action" onClick={onSpeak}>
+                <Icon name={speaking ? "stop" : "volume"} />
+                {speaking ? "Stop reading" : "Read aloud"}
+              </button>
+            ) : null}
           </div>
         ) : null}
       </div>
@@ -138,6 +157,7 @@ export function ChatView({
   loadingMore,
   hasMore,
   error,
+  onDismissError,
   onSend,
   onStop,
   onRetry,
@@ -148,6 +168,46 @@ export function ChatView({
   const [runnerOverride, setRunnerOverride] = useState<RunnerId | undefined>();
   const [availableRunners, setAvailableRunners] = useState<RunnerInstallationView[]>([]);
   const [runnerError, setRunnerError] = useState("");
+  const [speaking, setSpeaking] = useState<string | null>(null);
+  const [speechError, setSpeechError] = useState("");
+  const speech = useRef<SpeechSynthesisUtterance | null>(null);
+  const canSpeak = !!window.speechSynthesis && typeof SpeechSynthesisUtterance === "function";
+  useEffect(() => {
+    setSpeaking(null);
+    setSpeechError("");
+    return () => {
+      if (!speech.current) return;
+      speech.current = null;
+      window.speechSynthesis?.cancel();
+    };
+  }, [channel?.id]);
+
+  function readMessage(message: Message) {
+    speech.current = null;
+    window.speechSynthesis.cancel();
+    setSpeaking(null);
+    setSpeechError("");
+    if (speaking === message.id) return;
+    const text = spokenText(message.content);
+    if (!text) return;
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.onend = () => {
+      if (speech.current === utterance) {
+        speech.current = null;
+        setSpeaking(null);
+      }
+    };
+    utterance.onerror = () => {
+      if (speech.current === utterance) {
+        speech.current = null;
+        setSpeaking(null);
+        setSpeechError("This device could not read the reply aloud.");
+      }
+    };
+    speech.current = utterance;
+    setSpeaking(message.id);
+    window.speechSynthesis.speak(utterance);
+  }
   useEffect(() => {
     runnerModels.current = {};
     setRunnerOverride(undefined);
@@ -201,15 +261,16 @@ export function ChatView({
 
   if (!channel || !profile) {
     return (
-      <div className="flex flex-1 items-center justify-center p-8">
-        <div className="max-w-md text-center">
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-accent-400">
+      <div className="chat-empty">
+        <div className="max-w-md">
+          <span className="chat-welcome-icon mx-auto">
+            <Icon name="chat" />
+          </span>
+          <p className="mt-4 text-xs font-semibold tracking-wide text-accent-300">
             No conversation selected
           </p>
-          <h2 className="mt-3 text-2xl font-semibold">What would you like to work on?</h2>
-          <p className="mt-2 text-sm leading-6 text-slate-500">
-            Choose New chat in the sidebar to start a conversation with your assistant.
-          </p>
+          <h2>What would you like to work on?</h2>
+          <p>Choose New chat in the sidebar to start a conversation with your assistant.</p>
         </div>
       </div>
     );
@@ -219,105 +280,111 @@ export function ChatView({
 
   return (
     <section className="chat-workspace">
-      <header className="chat-header flex items-center gap-3 border-b px-6 py-3">
+      <header className="chat-header flex items-center border-b">
         <div className="chat-title min-w-0">
-          <h1 className="truncate text-sm font-semibold text-slate-100">
+          <h1 className="truncate">
             {channel.kind === "channel" ? <span className="mr-1 text-slate-500">#</span> : null}
             {channel.name}
           </h1>
-          <p className="truncate text-[11px] text-slate-500">
+          <p className="truncate">
             {channel.topic || (channel.kind === "dm" ? "Conversation" : "Channel conversation")}
           </p>
         </div>
-        <div className="chat-profile ml-auto flex min-w-0 items-center gap-2 rounded-lg px-3 py-1 text-xs text-slate-400">
-          <span
-            className="h-1.5 w-1.5 rounded-full"
-            style={{ backgroundColor: `var(--profile-${profile.color})` }}
+        <div className="chat-header-actions">
+          <div
+            className="chat-profile flex min-w-0 items-center"
+            title="Assistant profile for this conversation"
+          >
+            <span
+              className="rounded-full"
+              style={{ backgroundColor: `var(--profile-${profile.color})` }}
+            />
+            <span className="truncate">{profile.name}</span>
+          </div>
+          <button
+            type="button"
+            className="header-control"
+            onClick={() => onExecutionSettings?.("terminal", effectiveRunner)}
+            aria-label="Terminal settings"
+            title="Terminal settings"
+          >
+            <Icon name="terminal" />
+            <span className="header-control-label">Terminal</span>
+          </button>
+          <ChoicePicker
+            label="Runner for this message"
+            className="runner-picker"
+            prefix={<Icon name="terminal" />}
+            value={runnerOverride ?? "profile"}
+            options={[
+              { value: "profile", label: `Profile runner · ${profile.runner ?? "native"}` },
+              { value: "native", label: "OpenRouter · this message" },
+              { value: "codex", label: "Codex · this message" },
+              ...availableRunners
+                .filter((entry) => entry.id.startsWith("acp:"))
+                .map((entry) => ({
+                  value: entry.id,
+                  label: `${entry.name} · ${entry.enabled ? "enabled" : "disabled"}`,
+                })),
+            ]}
+            onChange={(value) => {
+              const nextRunner = value === "profile" ? (profile.runner ?? "native") : value;
+              if (nextRunner !== effectiveRunner) {
+                runnerModels.current[effectiveRunner] = profile.model;
+                const model =
+                  runnerModels.current[nextRunner] ??
+                  (nextRunner !== "native" ? "agent-default" : profile.model);
+                if (model !== profile.model) onModelChange?.(model);
+              }
+              setRunnerOverride(value === "profile" ? undefined : (value as RunnerId));
+            }}
           />
-          {profile.name}
+          <div className="mcp-toolbar-target" ref={setMcpToolbarTarget} />
+          <span className="header-divider" aria-hidden="true" />
+          <button
+            type="button"
+            className="header-control"
+            onClick={() => onExecutionSettings?.("browser")}
+            aria-label="Browser settings"
+            title="Browser settings"
+          >
+            <Icon name="browser" />
+            <span className="header-control-label">Browser</span>
+          </button>
+          <button
+            type="button"
+            className="header-control"
+            aria-label="Show context"
+            aria-controls="workspace-context"
+            aria-expanded={contextOpen && contextTab === "context"}
+            onClick={() => toggleTab("context")}
+          >
+            <Icon name="panel" />
+            <span className="header-control-label">Context</span>
+          </button>
+          <button
+            type="button"
+            className="header-control"
+            aria-label="Show git changes"
+            aria-controls="workspace-context"
+            aria-expanded={contextOpen && contextTab === "git"}
+            onClick={() => toggleTab("git")}
+          >
+            <Icon name="branch" />
+            <span className="header-control-label">Git</span>
+          </button>
         </div>
-        <button
-          type="button"
-          className="header-control"
-          onClick={() => onExecutionSettings?.("terminal", effectiveRunner)}
-          aria-label="Terminal settings"
-          title="Terminal settings"
-        >
-          <Icon name="terminal" />
-          <span className="header-control-label">Terminal</span>
-        </button>
-        <ChoicePicker
-          label="Runner for this message"
-          className="runner-picker"
-          prefix={<Icon name="terminal" />}
-          value={runnerOverride ?? "profile"}
-          options={[
-            { value: "profile", label: `Profile runner · ${profile.runner ?? "native"}` },
-            { value: "native", label: "Native · this message" },
-            { value: "codex", label: "Codex · this message" },
-            ...availableRunners
-              .filter((entry) => entry.id.startsWith("acp:"))
-              .map((entry) => ({
-                value: entry.id,
-                label: `${entry.name} · ${entry.enabled ? "enabled" : "disabled"}`,
-              })),
-          ]}
-          onChange={(value) => {
-            const nextRunner = value === "profile" ? (profile.runner ?? "native") : value;
-            if (nextRunner !== effectiveRunner) {
-              runnerModels.current[effectiveRunner] = profile.model;
-              const model =
-                runnerModels.current[nextRunner] ??
-                (nextRunner !== "native" ? "agent-default" : profile.model);
-              if (model !== profile.model) onModelChange?.(model);
-            }
-            setRunnerOverride(value === "profile" ? undefined : (value as RunnerId));
-          }}
-        />
-        <div className="mcp-toolbar-target" ref={setMcpToolbarTarget} />
-        <button
-          type="button"
-          className="header-control"
-          onClick={() => onExecutionSettings?.("browser")}
-          aria-label="Browser settings"
-          title="Browser settings"
-        >
-          <Icon name="browser" />
-          <span className="header-control-label">Browser</span>
-        </button>
-        <button
-          type="button"
-          className="header-control"
-          aria-label="Show context"
-          aria-controls="workspace-context"
-          aria-expanded={contextOpen && contextTab === "context"}
-          onClick={() => toggleTab("context")}
-        >
-          <Icon name="panel" />
-          Context
-        </button>
-        <button
-          type="button"
-          className="header-control"
-          aria-label="Show git changes"
-          aria-controls="workspace-context"
-          aria-expanded={contextOpen && contextTab === "git"}
-          onClick={() => toggleTab("git")}
-        >
-          <Icon name="branch" />
-          Git
-        </button>
       </header>
       <div className="chat-layout">
         <div className="chat-main">
           <div ref={scrollRef} className="chat-scroll" role="log" aria-label="Conversation">
             {hasMore ? (
-              <div className="mb-4 text-center">
+              <div className="chat-column mb-6 text-center">
                 <button
                   type="button"
                   onClick={onLoadMore}
                   disabled={loadingMore}
-                  className="rounded-full border border-white/10 px-3 py-1 text-xs text-slate-400 hover:bg-white/5 disabled:opacity-40"
+                  className="load-earlier disabled:opacity-40"
                 >
                   {loadingMore ? "Loading…" : "Load earlier messages"}
                 </button>
@@ -325,21 +392,21 @@ export function ChatView({
             ) : null}
 
             {loading ? (
-              <div className="space-y-3">
-                <div className="h-16 w-2/3 animate-pulse rounded-2xl bg-white/5" />
-                <div className="ml-auto h-12 w-1/2 animate-pulse rounded-2xl bg-white/5" />
+              <div className="chat-column space-y-4" aria-hidden="true">
+                <div className="message-skeleton ml-auto h-11 w-1/2" />
+                <div className="message-skeleton h-24 w-5/6" />
+                <div className="message-skeleton ml-auto h-11 w-2/5" />
               </div>
             ) : messages.length === 0 && !live ? (
               <div className="chat-welcome">
                 <span className="chat-welcome-icon">
-                  <Icon name="chat" />
+                  <Icon name="sparkle" />
                 </span>
-                <p className="chat-welcome-eyebrow">A little space to think</p>
-                <h2>What would you like to work on?</h2>
-                <p>Ask a question, explore an idea, or give {profile.name} a task.</p>
+                <h2>What can I help you with?</h2>
+                <p>Ask a question, plan something, or give Vektor a task.</p>
               </div>
             ) : (
-              <div className="chat-column flex flex-col gap-6">
+              <div className="chat-column flex flex-col gap-8">
                 {messages.map((message) => (
                   <MessageRow
                     key={message.id}
@@ -347,14 +414,19 @@ export function ChatView({
                     client={client}
                     onRetry={onRetry}
                     retryDisabled={busy || emergencyStopped}
+                    onSpeak={
+                      canSpeak && message.role === "assistant" && message.content.trim()
+                        ? () => readMessage(message)
+                        : undefined
+                    }
+                    speaking={speaking === message.id}
                   />
                 ))}
 
                 {live ? (
                   <div className="flex justify-start">
-                    <div className="message-assistant rounded-2xl px-4 py-3">
-                      <div className="mb-2 flex items-center gap-2 text-[10px] uppercase tracking-wide text-accent-300/80">
-                        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent-400" />
+                    <div className="message-assistant">
+                      <div className="live-status" data-status={live.status}>
                         <span role="status">
                           {live.status === "running"
                             ? live.phase === "thinking"
@@ -362,17 +434,29 @@ export function ChatView({
                               : live.phase === "tools"
                                 ? "Using tools…"
                                 : "Responding…"
-                            : live.status}
+                            : live.status === "failed"
+                              ? "Failed"
+                              : live.status === "cancelled"
+                                ? "Stopped"
+                                : "Done"}
                         </span>
                       </div>
 
                       <RunContent live={live} chunked={chunkedStreaming} />
                       {!liveText && !live.blocks.length && live.status === "running" ? (
-                        <p className="py-2 text-xs text-slate-500">Preparing response…</p>
+                        <p className="flex items-center gap-2 text-sm text-slate-500">
+                          <span className="typing-dots" aria-hidden="true">
+                            <span />
+                            <span />
+                            <span />
+                          </span>
+                          Preparing response…
+                        </p>
                       ) : null}
+                      {live.status === "failed" ? <RunFailure error={live.error} /> : null}
 
                       {live.usage ? (
-                        <p className="mt-2 text-[10px] text-slate-500">
+                        <p className="mt-3 text-xs text-slate-500">
                           {live.usage.totalTokens} tokens
                           {live.usage.costUsd !== undefined
                             ? ` · $${live.usage.costUsd.toFixed(4)}`
@@ -386,14 +470,22 @@ export function ChatView({
             )}
           </div>
 
-          {error ? (
+          {error || speechError || runnerError ? (
             <div className="chat-notice">
-              <p
-                role="alert"
-                className="chat-column break-words rounded-lg border border-rose-400/20 bg-rose-400/5 px-3 py-2 text-xs text-rose-200"
-              >
-                {error}
-              </p>
+              {error ? <ErrorNotice error={error} onDismiss={onDismissError} /> : null}
+              {!error && runnerError ? (
+                <ErrorNotice
+                  compact
+                  title="Agent runners couldn't be loaded"
+                  error={runnerError}
+                  onDismiss={() => setRunnerError("")}
+                />
+              ) : null}
+              {!error && speechError ? (
+                <Notice tone="warning" compact onDismiss={() => setSpeechError("")}>
+                  {speechError}
+                </Notice>
+              ) : null}
             </div>
           ) : null}
 
@@ -412,7 +504,18 @@ export function ChatView({
                     reasoning={reasoning}
                     onReasoningChange={onReasoningChange}
                   />
-                  {runnerError ? <span role="alert">{runnerError}</span> : null}
+                  <CallMe
+                    key={channel.id}
+                    client={client}
+                    channelId={channel.id}
+                    disabled={busy || emergencyStopped}
+                    selection={{
+                      runner: effectiveRunner,
+                      profileId: profile.id,
+                      model: profile.model,
+                      reasoning,
+                    }}
+                  />
                 </div>
               }
               mcpToolbarTarget={mcpToolbarTarget}

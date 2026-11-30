@@ -6,6 +6,9 @@ import {
   type McpGrant,
   type McpContext,
   runnerSetupSchema,
+  phoneStatusSchema,
+  type PhoneSettingsInput,
+  type PhoneCallInput,
   runnerProbeSchema,
   browserCapabilitiesSchema,
   defaultBrowserProfileSchema,
@@ -458,6 +461,26 @@ export class ApiClient {
         );
       throw error;
     }
+  }
+  async connectClaude(key?: string) {
+    await this.request("/api/runners/claude/connect", {
+      method: "POST",
+      body: JSON.stringify({ key }),
+    });
+  }
+  async phoneStatus() {
+    return phoneStatusSchema.parse(await this.request("/api/voice"));
+  }
+  async setPhoneSettings(settings: PhoneSettingsInput | null) {
+    return phoneStatusSchema.parse(
+      await this.request("/api/voice", { method: "PUT", body: JSON.stringify(settings) }),
+    );
+  }
+  async callMe(channelId: string, selection: PhoneCallInput) {
+    await this.request(`/api/channels/${channelId}/call`, {
+      method: "POST",
+      body: JSON.stringify(selection),
+    });
   }
   async discoverRunners() {
     return this.request<{ executables: Array<{ name: string; command: string }> }>(

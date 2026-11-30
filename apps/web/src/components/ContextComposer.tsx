@@ -1,6 +1,7 @@
 import { useAnchoredMenu } from "../lib/useAnchoredMenu";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Icon } from "./Icon";
+import { ErrorNotice, Notice } from "./Notice";
 import { OverflowMenu } from "./OverflowMenu";
 import { createPortal } from "react-dom";
 import type {
@@ -399,13 +400,13 @@ export function ContextComposer({
         />
         {!mcpToolbarTarget ? mcpMenu : null}
         {estimate?.exceedsBudget ? (
-          <p role="alert" className="mt-2 text-rose-300">
-            Context is too large. Exclude files, shorten the message, lower max output tokens, or
-            choose a larger model.
-          </p>
+          <Notice compact title="Context is too large for this model">
+            Exclude some files, shorten the message, lower max output tokens, or choose a model with
+            a larger context window.
+          </Notice>
         ) : null}
         {estimate?.requiresTruncation && !estimate.exceedsBudget ? (
-          <label className="mt-2 flex gap-2 text-amber-200">
+          <label className="flex items-center gap-2 text-amber-200">
             <input
               type="checkbox"
               checked={allowTruncation}
@@ -415,15 +416,12 @@ export function ContextComposer({
           </label>
         ) : null}
         {executionStopped ? (
-          <p className="mb-2 text-xs text-rose-300">
-            Execution is stopped. Messages will wait in the queue until you resume.
-          </p>
+          <Notice compact tone="warning">
+            Execution is stopped. Messages will wait in the queue until you resume from the
+            workspace menu.
+          </Notice>
         ) : null}
-        {error ? (
-          <p role="alert" className="mb-2 text-xs text-rose-300">
-            {error}
-          </p>
-        ) : null}
+        {error ? <ErrorNotice compact error={error} onDismiss={() => setError(null)} /> : null}
         <div className="composer-toolbar flex items-center gap-2">
           <button
             type="button"
@@ -431,28 +429,14 @@ export function ContextComposer({
             title="Attach files · You can also paste images or drop files"
             disabled={working || !loaded || sending}
             onClick={() => input.current?.click()}
-            className="attach-button grid h-8 w-8 shrink-0 place-items-center rounded-lg text-slate-400 transition hover:bg-white/5 hover:text-slate-100 focus-visible:outline focus-visible:outline-accent-400 disabled:opacity-40"
+            className="attach-button grid shrink-0 place-items-center text-slate-400 hover:bg-white/5 hover:text-slate-100 disabled:opacity-40"
           >
-            <svg
-              aria-hidden="true"
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-            >
-              <path d="M12 5v14M5 12h14" />
-            </svg>
+            <Icon name="plus" />
           </button>
           <div className="ml-auto flex gap-2">
             {busy ? (
-              <button
-                type="button"
-                onClick={onStop}
-                className="rounded-lg border border-rose-400/30 px-3 py-1.5 text-xs text-rose-200"
-              >
+              <button type="button" onClick={onStop} className="stop-button">
+                <Icon name="stop" />
                 Stop
               </button>
             ) : null}
@@ -462,7 +446,7 @@ export function ContextComposer({
               disabled={!canSend}
               title={busy ? "Queue this message until the current run finishes" : "Send message"}
               onClick={() => void submit()}
-              className="rounded-lg bg-accent-400 px-4 py-1.5 text-xs font-semibold text-slate-950 disabled:opacity-40"
+              className="send-button bg-accent-400 text-slate-950 disabled:opacity-40"
             >
               {busy ? "Queue" : "Send"}
               <Icon name="arrow" />
@@ -517,7 +501,9 @@ export function ContextComposer({
         >
           {includedFiles} {includedFiles === 1 ? "file" : "files"}
         </span>
-        <span className="ml-auto hidden sm:inline">Enter sends · Shift+Enter adds a line</span>
+        <span className="ml-auto hidden sm:inline">
+          <kbd>Enter</kbd> to send · <kbd>Shift</kbd> + <kbd>Enter</kbd> for a new line
+        </span>
       </footer>
       {mcpToolbarTarget ? createPortal(mcpMenu, mcpToolbarTarget) : null}
       {contextTarget

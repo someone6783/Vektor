@@ -35,7 +35,7 @@ export function UpdateIndicator({ client }: { client: ApiClient }) {
         />
       ) : null}
       {info?.updateAvailable && info.releaseUrl ? (
-        <span className="rounded-full border border-emerald-400/20 px-2 py-1 text-[11px]">
+        <span className="rounded-full border border-emerald-400/20 px-2 py-1 text-xs">
           <ReleaseLink href={info.releaseUrl}>v{info.latestVersion} available</ReleaseLink>
         </span>
       ) : null}
